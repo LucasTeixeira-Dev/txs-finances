@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brl, competenciaDe, dataBR, mesAtual, nomeMes, num, pct, somarMeses } from "../src/lib/format";
+import { brl, competenciaDe, dataBR, lerValorBR, mesAtual, nomeMes, num, pct, somarMeses, valorParaCampo } from "../src/lib/format";
 
 describe("format", () => {
   it("formata reais e trata vazio", () => {
@@ -28,6 +28,31 @@ describe("format", () => {
   it("usa o fuso de São Paulo para o mês atual", () => {
     // 01/12 às 01h UTC ainda é 30/11 em São Paulo
     expect(mesAtual(new Date("2026-12-01T01:00:00Z"))).toBe("2026-11-01");
+  });
+
+  it("lê valores digitados no padrão brasileiro", () => {
+    expect(lerValorBR("1.234,56")).toBe(1234.56);
+    expect(lerValorBR("R$ 1.832,11")).toBe(1832.11);
+    expect(lerValorBR("1234,5")).toBe(1234.5);
+    expect(lerValorBR("1.234")).toBe(1234);
+    expect(lerValorBR("1234.56")).toBe(1234.56);
+    expect(lerValorBR("-50")).toBe(-50);
+    expect(lerValorBR("0")).toBe(0);
+  });
+
+  it("recusa valor inválido ou vazio", () => {
+    expect(lerValorBR("")).toBeNull();
+    expect(lerValorBR(null)).toBeNull();
+    expect(lerValorBR("abc")).toBeNull();
+    expect(lerValorBR("1,2,3")).toBeNull();
+    expect(lerValorBR("10,999")).toBeNull();
+  });
+
+  it("prepara o valor do banco para um campo", () => {
+    expect(valorParaCampo("1234.5")).toBe("1.234,50");
+    expect(valorParaCampo(0)).toBe("0,00");
+    expect(valorParaCampo(null)).toBe("");
+    expect(lerValorBR(valorParaCampo("98765.43"))).toBe(98765.43);
   });
 
   it("navega entre meses atravessando o ano", () => {

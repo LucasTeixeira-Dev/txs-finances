@@ -28,12 +28,45 @@ export function Campo({ rotulo, id, ...props }: ComponentProps<"input"> & { rotu
   return (
     <label htmlFor={id} className="flex flex-col gap-1 text-sm">
       <span className="font-medium text-zinc-700 dark:text-zinc-300">{rotulo}</span>
-      <input
-        id={id}
-        className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-        {...props}
-      />
+      <input id={id} className={estiloEntrada} {...props} />
     </label>
+  );
+}
+
+const estiloEntrada =
+  "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 read-only:bg-zinc-100 read-only:text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:read-only:bg-zinc-800";
+
+export function Selecao({ rotulo, id, children, ...props }: ComponentProps<"select"> & { rotulo: string; id: string }) {
+  return (
+    <label htmlFor={id} className="flex flex-col gap-1 text-sm">
+      <span className="font-medium text-zinc-700 dark:text-zinc-300">{rotulo}</span>
+      <select id={id} className={estiloEntrada} {...props}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
+export function Caixa({ rotulo, id, ...props }: Omit<ComponentProps<"input">, "type"> & { rotulo: string; id: string }) {
+  return (
+    <label htmlFor={id} className="flex items-center gap-2 text-sm">
+      <input id={id} type="checkbox" className="size-4 accent-emerald-700" {...props} />
+      <span className="text-zinc-700 dark:text-zinc-300">{rotulo}</span>
+    </label>
+  );
+}
+
+/** Texto de apoio abaixo de um campo. */
+export function Dica({ children }: { children: ReactNode }) {
+  return <p className="text-xs text-zinc-500">{children}</p>;
+}
+
+/** Etiqueta de situação: sempre com texto (nunca só cor). */
+export function Etiqueta({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-full border border-zinc-300 px-2 py-0.5 text-xs text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
+      {children}
+    </span>
   );
 }
 
@@ -89,6 +122,46 @@ export function SeletorCor({ nome, padrao, indisponiveis = [] }: { nome: string;
             </label>
           );
         })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Cores opcionais das categorias. Paleta diferente da das pessoas e exibida como quadrado
+ * (pessoas são círculos), para não confundir com a cor de quem usou o cartão.
+ */
+export const CORES_CATEGORIA = [
+  { nome: "Âmbar", valor: "#B45309" },
+  { nome: "Esmeralda", valor: "#047857" },
+  { nome: "Céu", valor: "#0369A1" },
+  { nome: "Índigo", valor: "#4338CA" },
+  { nome: "Fúcsia", valor: "#A21CAF" },
+  { nome: "Vermelho", valor: "#B91C1C" },
+  { nome: "Ardósia", valor: "#475569" },
+] as const;
+
+export function QuadradoCor({ cor }: { cor: string | null }) {
+  if (!cor) return null;
+  return <span aria-hidden className="inline-block size-3 shrink-0 rounded-sm" style={{ backgroundColor: cor }} />;
+}
+
+export function SeletorCorCategoria({ nome, padrao }: { nome: string; padrao?: string | null }) {
+  return (
+    <fieldset className="flex flex-col gap-2 text-sm">
+      <legend className="mb-1 font-medium text-zinc-700 dark:text-zinc-300">Cor (opcional)</legend>
+      <div className="flex flex-wrap gap-2">
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700">
+          <input type="radio" name={nome} value="" defaultChecked={!padrao} />
+          Sem cor
+        </label>
+        {CORES_CATEGORIA.map((cor) => (
+          <label key={cor.valor} className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700">
+            <input type="radio" name={nome} value={cor.valor} defaultChecked={cor.valor === padrao?.toUpperCase()} />
+            <QuadradoCor cor={cor.valor} />
+            {cor.nome}
+          </label>
+        ))}
       </div>
     </fieldset>
   );

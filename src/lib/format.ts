@@ -29,6 +29,29 @@ export function pct(valor: number | string | null | undefined): string {
   return n === null ? "—" : `${pctFmt.format(n)}%`;
 }
 
+const campoFmt = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * Lê o valor digitado num campo: "1.234,56", "R$ 1234,56", "-50" ou "1234.56".
+ * Ponto sozinho em grupos de 3 ("1.234") é milhar. Inválido ou vazio → null.
+ */
+export function lerValorBR(texto: string | null | undefined): number | null {
+  const t = (texto ?? "").replace(/R\$|\s/g, "");
+  if (!t) return null;
+  let normal: string;
+  if (t.includes(",")) normal = t.replace(/\./g, "").replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) normal = t.replace(/\./g, "");
+  else normal = t;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(normal)) return null;
+  return Number(normal);
+}
+
+/** Número do banco → texto para preencher um campo de valor ("1.234,50"). Vazio → "". */
+export function valorParaCampo(valor: number | string | null | undefined): string {
+  const n = num(valor);
+  return n === null ? "" : campoFmt.format(n);
+}
+
 /** "2026-12-15" → "15/12/2026" (sem conversão de fuso: é uma data, não um instante). */
 export function dataBR(iso: string | null | undefined): string {
   if (!iso) return "—";

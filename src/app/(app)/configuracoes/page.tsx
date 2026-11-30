@@ -8,12 +8,9 @@ export const metadata: Metadata = { title: "Configurações" };
 
 export default function PaginaConfiguracoes({ searchParams }: PageProps<"/configuracoes">) {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Configurações</h1>
-      <Suspense fallback={<Carregando />}>
-        <Conteudo searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Carregando />}>
+      <Conteudo searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -49,12 +46,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
           <FormularioMembro coresUsadas={membros.map((m) => m.cor)} />
         </Card>
       )}
-
-      <Card titulo="Próximos cadastros">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Contas bancárias, cartões, categorias, contas fixas, dívidas e metas entram nas próximas etapas do desenvolvimento.
-        </p>
-      </Card>
     </>
   );
 }

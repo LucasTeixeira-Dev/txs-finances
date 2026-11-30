@@ -294,3 +294,47 @@ select ok('casas/perfis: update só no nome', has_column_privilege('authenticate
   and not has_column_privilege('authenticated', 'perfis', 'id', 'UPDATE'), true);
 select ok('membros: sem insert/update direto', has_table_privilege('authenticated', 'membros', 'INSERT, UPDATE'), false);
 select ok('audit_log: só leitura', has_table_privilege('authenticated', 'audit_log', 'INSERT, UPDATE, DELETE'), false);
+
+\set QUIET on
+\echo '=== Cadastros (etapa 2): migration 20261130221000_cadastros'
+-- bloqueia(): executa o comando como o usuário logado e falha o teste se ele NÃO for barrado
+reset role;
+create or replace function public.bloqueia(p_rotulo text, p_sql text) returns text
+language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    return 'ok  bloqueio: ' || p_rotulo || ' → ' || sqlerrm;
+  end;
+  raise exception 'FALHOU: % → deveria ter sido bloqueado', p_rotulo;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+
+-- subcategorias
+insert into categorias (casa_id, nome, tipo, essencial, pai_id) values (:'casa', 'Feira', 'despesa', true, :'c_sup') returning id as c_feira \gset
+select ok('subcategoria criada embaixo de Supermercado', (select pai_id from categorias where id = :'c_feira'), :'c_sup'::uuid);
+select bloqueia('subcategoria de subcategoria',
+  format('insert into categorias (casa_id, nome, tipo, pai_id) values (%L, %L, %L, %L)', :'casa', 'Hortifruti', 'despesa', :'c_feira'));
+select bloqueia('subcategoria de tipo diferente do pai',
+  format('insert into categorias (casa_id, nome, tipo, pai_id) values (%L, %L, %L, %L)', :'casa', 'Bônus', 'receita', :'c_sup'));
+select bloqueia('categoria pai de si mesma', format('update categorias set pai_id = id where id = %L', :'c_laz'));
+select bloqueia('categoria com filhas virando subcategoria', format('update categorias set pai_id = %L where id = %L', :'c_mor', :'c_sup'));
+select bloqueia('mudar o tipo do pai deixando filhas de outro tipo', format('update categorias set tipo = %L where id = %L', 'receita', :'c_sup'));
+
+-- dias do cartão
+select bloqueia('mudar fechamento de cartão com compras', format('update cartoes set dia_fechamento = 10 where id = %L', :'k_nu'));
+select bloqueia('mudar vencimento de cartão com compras', format('update cartoes set dia_vencimento = 20 where id = %L', :'k_nu'));
+update cartoes set limite = 2500 where id = :'k_nu';
+select ok('limite de cartão com compras pode mudar', (select limite from cartoes where id = :'k_nu'), 2500.00::numeric);
+insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa', 'Cartão novo', :'L', 1000, 1, 8) returning id as k_novo \gset
+update cartoes set dia_fechamento = 3, dia_vencimento = 10 where id = :'k_novo';
+select ok('cartão sem compras pode mudar os dias', (select dia_fechamento || '/' || dia_vencimento from cartoes where id = :'k_novo'), '3/10');
+
+-- perfis (políticas com select auth.uid()) e índices das FKs
+select ok('perfis: Leo vê o próprio e o da Ana', (select count(*) from perfis), 2::bigint);
+select ok('todas as FKs têm índice cobrindo', (select count(*) from pg_constraint c
+  where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+    and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
+      and array_to_string((i.indkey::int2[])[0:array_length(c.conkey, 1) - 1], ',') = array_to_string(c.conkey, ','))), 0::bigint);

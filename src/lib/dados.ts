@@ -100,6 +100,72 @@ export async function getMembros(casaId: string): Promise<Membro[]> {
   }));
 }
 
+// ---------------------------------------------------------------- cadastros (etapa 2)
+
+export type TipoConta = "corrente" | "poupanca" | "carteira" | "investimento" | "livre";
+
+export type Conta = {
+  id: string; nome: string; tipo: TipoConta; instituicao: string | null; titular_id: string | null;
+  saldo_inicial: Numero; data_saldo_inicial: string; ativa: boolean;
+  /** C05 · calculado pela vw_saldo_contas (null em conta livre) */
+  saldo: Numero;
+};
+
+export type Cartao = {
+  id: string; nome: string; instituicao: string | null; titular_id: string | null; limite: Numero;
+  dia_fechamento: number; dia_vencimento: number; conta_pagamento_id: string | null; ativo: boolean;
+  tem_compras: boolean;
+  /** C08 · calculados pela vw_limite_cartoes */
+  usado: Numero; disponivel: Numero; pct_usado: Numero;
+};
+
+export type Categoria = {
+  id: string; nome: string; tipo: "receita" | "despesa"; essencial: boolean;
+  pai_id: string | null; cor: string | null; ativa: boolean;
+};
+
+export async function getContas(casaId: string): Promise<Conta[]> {
+  const supabase = await createClient();
+  const [contas, saldos] = await Promise.all([
+    supabase.from("contas")
+      .select("id, nome, tipo, instituicao, titular_id, saldo_inicial, data_saldo_inicial, ativa")
+      .eq("casa_id", casaId).order("nome"),
+    supabase.from("vw_saldo_contas").select("id, saldo").eq("casa_id", casaId),
+  ]);
+  if (contas.error || saldos.error) throw new Error("Não foi possível carregar as contas.");
+  const saldoPorId = new Map((saldos.data ?? []).map((s) => [s.id as string, s.saldo as Numero]));
+  return (contas.data ?? []).map((c) => ({ ...c, saldo: saldoPorId.get(c.id) ?? null }) as Conta);
+}
+
+export async function getCartoes(casaId: string): Promise<Cartao[]> {
+  const supabase = await createClient();
+  const [cartoes, limites] = await Promise.all([
+    supabase.from("cartoes")
+      .select("id, nome, instituicao, titular_id, limite, dia_fechamento, dia_vencimento, conta_pagamento_id, ativo, compras_cartao(count)")
+      .eq("casa_id", casaId).order("nome"),
+    supabase.from("vw_limite_cartoes").select("id, usado, disponivel, pct_usado").eq("casa_id", casaId),
+  ]);
+  if (cartoes.error || limites.error) throw new Error("Não foi possível carregar os cartões.");
+  const limitePorId = new Map((limites.data ?? []).map((l) => [l.id as string, l]));
+  return (cartoes.data ?? []).map(({ compras_cartao, ...k }) => {
+    const l = limitePorId.get(k.id);
+    const compras = (compras_cartao as unknown as { count: number }[] | null)?.[0]?.count ?? 0;
+    return { ...k, tem_compras: compras > 0, usado: l?.usado ?? null, disponivel: l?.disponivel ?? null, pct_usado: l?.pct_usado ?? null } as Cartao;
+  });
+}
+
+export async function getCategorias(casaId: string): Promise<Categoria[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("categorias")
+    .select("id, nome, tipo, essencial, pai_id, cor, ativa")
+    .eq("casa_id", casaId)
+    .order("tipo") // ordem do enum: receita, depois despesa
+    .order("nome");
+  if (error) throw new Error("Não foi possível carregar as categorias.");
+  return (data ?? []) as Categoria[];
+}
+
 async function rpcUmaLinha<T>(funcao: string, args: Record<string, unknown>): Promise<T | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(funcao, args);
