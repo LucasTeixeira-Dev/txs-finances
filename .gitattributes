@@ -1,0 +1,3 @@
+# Finais de linha sempre LF no repositório (scripts .sh quebram com CRLF)
+* text=auto eol=lf
+*.ico binary
