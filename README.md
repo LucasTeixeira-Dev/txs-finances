@@ -1,0 +1,100 @@
+# TxS Finances
+
+**Controle financeiro para casais no modelo "pote único"**: a renda dos dois entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Em vez de "quem deve para quem", a pergunta é: *quanto entrou, quanto saiu e quanto sobrou para o casal?*
+
+> 🚧 Em desenvolvimento. Fase 1 (MVP) em andamento. Veja o [roadmap](#roadmap).
+
+## Por que este projeto
+
+Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão **e** a fatura (dinheiro em dobro), confundem transferência entre contas com despesa, e não acompanham parcelas. O TxS Finances resolve isso **no banco de dados**, com regras que não deixam o erro acontecer, e calcula tudo a partir dos lançamentos, como uma planilha que se atualiza sozinha.
+
+## Destaques técnicos
+
+- **Cálculos no banco, não no front.** Saldos, faturas, orçamento × realizado, indicadores e exportação vêm de *views* e funções do PostgreSQL. Painel, exportação e o futuro agente de IA usam exatamente a mesma conta.
+- **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta fixa não pode ser paga duas vezes no mesmo mês.
+- **Cartão de crédito de verdade.** A compra gera as parcelas e cada uma cai na fatura certa, pelo dia de fechamento e de vencimento. A última parcela absorve o arredondamento, e estornos são aceitos.
+- **Multiusuário seguro.** *Row Level Security* em todas as tabelas, além de **FKs compostas `(casa_id, id)`** que impedem referenciar dados de outra casa, mesmo com o id em mãos.
+- **Testado com valores conferidos à mão.** São 95 verificações de cálculo e 7 bloqueios de regra em SQL, mais testes unitários (Vitest).
+- **Tempo real.** Quando uma pessoa lança algo, a tela da outra se atualiza sozinha (Supabase Realtime, respeitando o RLS).
+
+## Funcionalidades (MVP)
+
+| Aba | O que faz |
+|---|---|
+| Painel | Resumo do mês (planejado × realizado), "disponível para gastar", indicadores e patrimônio |
+| Entrada mensal | Renda **fixa** (se repete), **variável** e **avulsa** (lançadas à mão) |
+| Gastos mensais | O que saiu no mês, por categoria: Planejado · Pago · Cartão · Total |
+| Contas | **Contas fixas** (valor fixo) e **contas mensais** (variáveis, lembrete sem valor) |
+| Cartões | Faturas, parcelas "x/N" na cor de quem usou, limite disponível |
+| Orçamento, Dívidas, Metas | Planejamento, prazo de quitação com juros (Price), aporte necessário |
+| Exportar | Período + xlsx ou pdf + filtros (entradas, saídas, investimentos…) |
+
+A especificação completa, com cada fórmula, exemplo e caso de borda, está em [`docs/requisitos-e-calculos.md`](docs/requisitos-e-calculos.md).
+
+## Stack
+
+Next.js 16 (App Router, Server Actions, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS, Realtime) · Zod · Vitest.
+
+```
+Navegador / celular
+      │
+ Next.js ── Server Components + Server Actions (Zod) ── proxy.ts (sessão)
+      │      @supabase/ssr: sessão em cookie, chave publishable
+      ▼
+ Supabase ── Auth ── PostgreSQL (RLS, triggers, views e funções fn_* de cálculo) ── Realtime
+```
+
+## Como rodar
+
+### 1. Supabase
+1. Crie um projeto em [supabase.com](https://supabase.com).
+2. Aplique as migrations de `supabase/migrations/`, **em ordem**, por um destes caminhos:
+   - **SQL Editor:** cole o conteúdo de cada arquivo e execute.
+   - **CLI:** `npx supabase link --project-ref <seu-ref>` e depois `npx supabase db push`.
+3. Em **Authentication → URL Configuration**:
+   - *Site URL*: `http://localhost:3000` (depois, a URL de produção).
+   - *Redirect URLs*: `http://localhost:3000/auth/confirm` (e a de produção).
+4. Depois que as duas pessoas criarem suas contas, **desligue novos cadastros** em *Authentication → Sign In / Providers → Allow new users to sign up*. Assim ninguém de fora cria conta no seu projeto.
+
+### 2. App
+```bash
+cp .env.example .env.local   # preencha URL e publishable key (Project Settings → API)
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+Primeiro acesso:
+1. Crie a conta e depois a **casa** (escolha sua cor).
+2. A outra pessoa cria a conta dela.
+3. Em **Configurações → Membros**, adicione o e-mail dela e a cor dela.
+
+> ⚠️ Nunca use a `service_role` key no app nem em variável `NEXT_PUBLIC_*`. A chave publishable é pública por design, e quem protege os dados é o RLS.
+
+## Testes
+
+```bash
+npm test                     # testes unitários (formatação, datas, fuso de São Paulo)
+npm run typecheck            # TypeScript
+npm run lint
+PGURL=postgresql://postgres@localhost:5432/postgres npm run test:db   # cálculos no PostgreSQL (precisa de psql)
+```
+
+O `test:db` cria um banco temporário, aplica as migrations e confere cada cálculo contra o valor esperado (ex.: parcela 33,33 + 33,33 + 33,34; dívida com juros quitada em 6 meses; um usuário de fora não vê nada).
+
+## Roadmap
+
+- [x] Requisitos, modelo de dados e especificação dos cálculos
+- [x] Banco com RLS, cálculos e testes (aplicado no Supabase e conferido contra o banco de testes)
+- [x] Login, cadastro da casa e membros com cor fixa, menu e Painel
+- [ ] Cadastros: contas, cartões, categorias
+- [ ] Lançamentos, Contas (fixas e mensais) e Entrada mensal
+- [ ] Cartões e faturas, Gastos mensais
+- [ ] Orçamento, Dívidas e Metas
+- [ ] Exportar (xlsx e pdf)
+- [ ] Fase 2: importação de extratos (OFX/CSV) e Radar Financeiro
+- [ ] Fase 3: agente de IA consultando os dados reais (somente leitura)
+- [ ] Fase 4: Open Finance e investimentos
+
+## Licença
+
+[MIT](LICENSE) © Lucas Teixeira

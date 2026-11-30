@@ -1,0 +1,485 @@
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.5)
+
+> Status: **rascunho para aprovação** · 30/11/2026
+> Arquivos: `Plataforma/0001_modelo_inicial.sql` (migration com os cálculos) · `Plataforma/0001_teste.sql` (95 verificações + 7 bloqueios, todos passando)
+
+**Histórico**
+- v0.1: requisitos iniciais e modelo.
+- v0.2: nome definido, nada criado automaticamente, cor por pessoa, aba Contas fixas, exportação para xlsx e especificação completa dos cálculos.
+- v0.3: cor fixa por usuário e só nos cartões; aba **Entrada mensal** separada; aba **Exportar** (período, xlsx/pdf, filtros); investimentos no resumo; saldo da conta considera só até hoje.
+- v0.4: aba **Gastos mensais** (saídas do mês no formato da planilha), "Pago" = soma dos lançamentos, situação **pendente** e "ainda falta sair neste mês". Filtro Investimentos e período por mês confirmados.
+- v0.5: renda **fixa / variável / avulsa**; aba **Contas** com Contas fixas e **Contas mensais** (variáveis, lembrete sem valor); planejado da renda = fixa + o que já foi lançado; atualização automática.
+
+---
+
+## 1. Visão geral
+
+Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único**: a renda dos dois entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele.
+
+**Princípios**
+1. **Nada contado em dobro.** Compra no cartão é consumo; pagar a fatura é só dinheiro saindo da conta. Transferência entre contas próprias não é receita nem despesa.
+2. **Tudo é preenchido pelo casal.** A plataforma não cria categorias, lançamentos nem orçamentos sozinha. O banco gera apenas **dados derivados** de algo que vocês lançaram: as parcelas e as faturas de uma compra.
+3. **Os cálculos ficam no banco.** Funções e views do Postgres calculam os números. Assim, painel, exportação e o futuro agente de IA usam exatamente a mesma conta.
+4. **Privacidade por padrão** (LGPD).
+
+## 2. Decisões
+
+| Tema | Decisão |
+|---|---|
+| Nome | **TxS Finances** |
+| Stack | Next.js (App Router, TypeScript) + Supabase (Postgres, Auth, RLS) |
+| Hospedagem | Vercel (app) + Supabase (banco/auth) |
+| Acesso | Um login para cada um, ambos vendo o mesmo pote |
+| Cadastro | Do zero, com onboarding manual. **Nada é semeado** |
+| Cor por pessoa | Cada usuário tem uma **cor fixa**, definida na entrada e sem edição. A cor aparece **só nas compras de cartão** (quem usou o cartão) |
+| Compras no cartão | Lançadas uma a uma, com cartão, categoria, nº de parcelas e quem usou (na cor da pessoa) |
+| Orçamento por categoria | **Inclui o cartão.** O cartão entra no mês de vencimento da fatura |
+| Aba Contas | Duas sub-abas. **Contas fixas**: valor fixo e se repetem todo mês. **Contas mensais**: variáveis, aparecem todo mês como **lembrete sem valor**, e o valor é digitado ao pagar. Ambas valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1× |
+| Entrada mensal | Aba própria: **quanto o casal ganhou no mês**. Cada renda é marcada no cadastro como **fixa** (se repete todo mês), **variável** ou **avulsa** (lançadas à mão) |
+| Renda no planejado | Planejado = renda fixa + rendas variáveis/avulsas **já lançadas** no mês. Nada de previsão de renda incerta |
+| Atualização | Como numa planilha: cada inclusão ou edição salva recalcula tudo na hora, sem botão de "atualizar", e a tela do outro membro também se atualiza |
+| Gastos mensais | Aba própria: **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos** |
+| Dinheiro livre | Conta pessoal de cada um. O casal vê só o **total transferido** |
+| Exportação | Aba Exportar: período por mês (mês inicial → mês final), formato **xlsx ou pdf** e filtros do que incluir. O filtro Investimentos traz metas + contas de investimento (o módulo completo fica para a fase 4) |
+
+## 3. Escopo por fase
+
+| Fase | Entrega |
+|---|---|
+| **1. MVP** | Login, cadastros, lançamentos, cartões, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais, dívidas, metas, orçamento, painel com indicadores, exportação xlsx/pdf |
+| 2. Automação | Importação de extratos/faturas (OFX/CSV), categorização por regras, Radar Financeiro |
+| 3. Agente de IA | Chat que consulta os dados reais (somente leitura) usando as mesmas funções de cálculo |
+| 4. Integrações | Open Finance, investimentos, patrimônio completo |
+
+---
+
+## 4. Requisitos funcionais do MVP
+
+### Acesso e casa
+- **RF01** Cadastro e login por e-mail (Supabase Auth).
+- **RF02** Quem cria a casa vira admin e escolhe a própria cor.
+- **RF03** O admin adiciona o outro membro pelo e-mail, depois que a pessoa criar a conta, e define a cor dele. Duas pessoas da casa não podem ter a mesma cor.
+- **RF04** Cor e papel são **fixos**: ninguém altera pelo app.
+
+### Onboarding (cadastro inicial, tudo manual)
+- **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas fixas → entradas mensais → dívidas → metas. Cada passo pode ser pulado e retomado depois.
+
+### Cadastros
+- **RF06** Contas: corrente, poupança, carteira, investimento e livre (pessoal, com titular).
+- **RF07** Cartões: nome, titular, limite, dia de fechamento, dia de vencimento e conta de pagamento padrão.
+- **RF08** Categorias de receita e despesa, marcadas como essencial ou não, com cor e subcategoria opcionais.
+
+### Lançamentos
+- **RF09** Tipos: receita, despesa, transferência, pagamento de fatura, pagamento de dívida, aporte e resgate de meta.
+- **RF10** Lançamentos de conta não têm responsável nem cor. Quem digitou fica registrado na auditoria.
+- **RF11** Status: previsto, efetivado ou cancelado. Só efetivados entram nos números realizados.
+
+### Cartões
+- **RF12** Compra lançada uma a uma: cartão, data, descrição, categoria, valor total, nº de parcelas (1–60) e **quem usou** (por padrão, quem está logado).
+- **RF13** A lista mostra a parcela como "x/N" na **cor de quem usou**.
+- **RF14** Estorno ou crédito: compra com valor negativo.
+- **RF15** Faturas com previsto, valor informado pelo banco (opcional), pago, falta pagar, situação e diferença entre o informado e o lançado.
+
+### Aba Contas (Contas fixas + Contas mensais)
+- **RF16** Cadastro: descrição, **fixa ou variável** (check), categoria, valor (só na fixa), dia de vencimento, forma (conta ou cartão), conta ou cartão, quem usa (só no cartão) e mês de início.
+- **RF17** **Contas fixas** (ex.: aluguel, internet): aparecem todo mês **com o valor**. **Contas mensais** (ex.: luz, água, gás): aparecem todo mês **sem valor**, como lembrete, mostrando o último valor pago como referência.
+- **RF17a** Ambas valem a partir do mês de início até serem **removidas**. Remover grava o último mês (`fim_mes`), para preservar o histórico.
+- **RF18** O botão "Pagar" abre o lançamento já preenchido; na conta mensal, o valor é digitado. No cartão, abre uma compra 1×. A plataforma impede pagar a mesma conta duas vezes no mesmo mês. Enquanto não for paga, a conta fica **pendente** (ou **atrasada**, depois do vencimento).
+
+### Entrada mensal (aba própria · quanto o casal ganhou)
+- **RF18a** Ao cadastrar uma renda, marcar: **Fixa**, **Variável** ou **Avulsa**.
+- **RF18b** **Fixa** (ex.: salários): descrição, categoria, valor, dia e conta de destino. Aparece todo mês até ser removida; o botão "Receber" confirma, com valor ajustável.
+- **RF18c** **Variável** (ex.: vendas, comissões) e **Avulsa** (ex.: um freela pontual): lançadas à mão, quando o dinheiro entra. Não se repetem.
+- **RF18c1** A aba mostra o total do mês separado por fixa, variável e avulsa, e o previsto × recebido das fixas.
+
+### Gastos mensais (aba própria · saídas do mês)
+Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da planilha:
+- **RF18d** **Cabeçalho:** entradas do mês (vindas da Entrada mensal), total de saídas, **sobra do mês** e **ainda falta sair neste mês**.
+- **RF18e** **Despesas da casa:** uma linha por categoria com Planejado · Pago (conta) · Cartão · Total · Diferença · Situação. Ao abrir a categoria, aparecem os itens: cada Pix, boleto ou débito e cada parcela de cartão (cartão, "x/N" e a cor de quem usou).
+- **RF18f** **Cartões:** faturas que vencem no mês, com Previsto · Fatura do banco · Pago · Falta pagar · Situação.
+- **RF18g** **Dívidas:** Planejado · Pago no mês · Saldo.
+- **RF18h** **Reservas e metas:** Planejado · Depositado · Saldo acumulado.
+- **RF18i** **Dinheiro livre de cada um:** Planejado · Transferido.
+- **RF18j** O "Planejado" é editado na própria aba (grava no orçamento do mês). O "Pago" nunca é digitado: vem sempre dos lançamentos.
+
+### Dívidas, metas e orçamento
+- **RF19** Dívidas com juros (% a.m.) e parcela combinada opcionais; juros, acréscimos, descontos e pagamentos anteriores à plataforma.
+- **RF20** Metas com valor-alvo, data-alvo e conta. Uma delas pode ser marcada como **reserva de emergência**.
+- **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
+
+### Painel e exportação
+- **RF22** Painel com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
+
+### Aba Exportar
+- **RF23** Escolher o **período** (mês inicial → mês final) e o **formato**: xlsx ou pdf.
+- **RF24** Escolher **o que trazer** (marcar um ou mais):
+
+| Filtro | Conteúdo | Fonte |
+|---|---|---|
+| Resumo completo | Resumo de cada mês + linha de total + indicadores | C20, C18 |
+| Entradas | Receitas (mensais e avulsas) | C21 `entrada` |
+| Saídas | Despesas na conta + parcelas de cartão (com cartão, x/N e cor) | C21 `saida` |
+| Cartões | Faturas do período, limite e uso por pessoa | C07, C08, C12b |
+| Dívidas | Pagamentos no período + posição de cada dívida | C21 `divida`, C09 |
+| Investimentos | Aportes e resgates de metas + aplicações e resgates em contas de investimento | C21 `investimento`, C10 |
+| Dinheiro livre | Transferências para as contas livres | C21 `livre` |
+| Orçamento | Planejado × realizado de cada mês | C16 |
+
+- **RF25** No xlsx, cada filtro vira uma aba da planilha, com valores numéricos (não texto). No pdf, cada filtro vira uma seção, com cabeçalho TxS Finances, período e data de geração.
+
+### Auditoria
+- **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois.
+
+---
+
+## 5. Especificação de cálculos
+
+Todos os cálculos estão implementados na migration (marcados com o mesmo código Cxx) e testados.
+
+**Convenções gerais**
+- Contas feitas em `numeric` exato. Valores exibidos com 2 casas; percentuais com 1 casa.
+- Só lançamentos **efetivados** entram nos realizados. Os **previstos** entram apenas nas projeções. Os **cancelados** são ignorados.
+- **Competência** = o mês a que o valor pertence (sempre o dia 1). Para lançamentos, o padrão é o mês da data. Para o cartão, é o **mês de vencimento da fatura**.
+- Divisão por zero dá **vazio** (exibir "—"), nunca erro e nunca 0%.
+- "Hoje" usa o fuso America/Sao_Paulo.
+
+**Exemplo usado na especificação.** É o cenário do teste, com "hoje" = 15/12/2026 e mês = dez/2026:
+- Renda de R$ 16.000 (salários de R$ 12.000 e R$ 4.000).
+- Aluguel de R$ 1.832,11 pago e luz de R$ 100 pendente, ambos na conta conjunta.
+- Netflix de R$ 55,90 como conta fixa no cartão Nubank.
+- Mercado de R$ 350 no Pix (Ana); mercado de R$ 300 em 3× no Inter (Ana); estorno de R$ 50 no Inter (Ana).
+- Cinema de R$ 120 (Leo) e TV de R$ 1.000 em 10× (Leo), ambos no Nubank.
+- Aplicação de R$ 200 numa conta de investimento.
+- IPVA de R$ 3.205 com 2% a.m. e parcela de R$ 500.
+- Reserva de emergência com meta de R$ 15.000 até dez/2027.
+
+### C01 · Datas
+| Função | Regra |
+|---|---|
+| Dia no mês | Dia D no mês M; se D não existir, usa o último dia (31 em fevereiro → 28 ou 29) |
+| Meses entre | (ano₂ − ano₁) × 12 + (mês₂ − mês₁) |
+
+### C02 · Em qual fatura cai uma compra
+1. Fechamento no mês da compra = dia de fechamento (ajustado pelo C01).
+2. Se o **dia da compra ≥ dia do fechamento**, a compra entra no ciclo seguinte: mês de fechamento + 1.
+3. Se o **dia de vencimento ≤ dia de fechamento**, a fatura vence no mês seguinte ao fechamento.
+
+| Cartão | Compra | Fatura (vencimento) |
+|---|---|---|
+| Inter (fecha 6, vence 12) | 05/11 | 12/nov |
+| Inter | 20/11 | 12/dez |
+| Bradesco (fecha 28, vence 10) | 27/11 | 10/dez |
+| Bradesco | 28/11 | 10/jan |
+| Nubank (fecha 5, vence 14) | 10/12 | 14/jan |
+
+Quando o banco fizer diferente, a 1ª competência pode ser corrigida à mão na compra.
+
+### C03 · Datas da fatura
+- Vencimento = dia de vencimento no mês da competência.
+- Fechamento = dia de fechamento no mesmo mês, ou no mês anterior se vencimento ≤ fechamento.
+
+### C04 · Parcelas
+- Parcela = arredondar(total ÷ N; 2 casas). **A última parcela recebe total − parcela × (N − 1).**
+- A parcela *k* cai na competência = 1ª competência + (k − 1) meses.
+- Exemplo: R$ 300 em 3× → 100 / 100 / 100 em dez, jan e fev. R$ 100 em 3× → 33,33 / 33,33 / 33,34.
+- Estorno: valor negativo, que abate a fatura e o consumo da categoria.
+- Exibição: "1/10", "2/10"… e **parcelas restantes** = N − k.
+
+### C05 · Saldo da conta
+`saldo = saldo inicial + entradas − saídas` (efetivados com data **posterior** à data do saldo inicial e **até hoje**; lançamentos com data futura só entram quando a data chegar).
+- Exemplo (Conjunta): 2.000 + 16.000 − 1.832,11 − 350 − 1.000 (livres) − 1.000 (reserva) − 200 (aplicação) − 500 (IPVA) − 80 (fatura) = **13.037,89**.
+- Conta **livre** não tem saldo exibido, porque os gastos dentro dela não são lançados.
+
+### C06 · Lista de parcelas
+Para cada parcela: x/N, valor, cartão, categoria, fatura, **quem usou e a cor fixa dessa pessoa**.
+
+### C07 · Fatura
+| Campo | Fórmula |
+|---|---|
+| Previsto | Σ parcelas lançadas na fatura |
+| Valor | valor informado pelo banco, se preenchido; senão, o previsto |
+| Diferença não lançada | informado − previsto (> 0 = compras ainda não lançadas na plataforma) |
+| Pago | Σ pagamentos de fatura efetivados |
+| Falta pagar | máx(0; valor − pago) |
+| Pago a maior | máx(0; pago − valor) |
+| Situação | sem valor → **paga** se falta = 0 → **aberta** se hoje < fechamento → **vencida** se hoje > vencimento → **parcial** se pago > 0 → **fechada** |
+
+Exemplo, Inter dez: previsto = 100 − 50 = 50; banco informou 80, então valor = 80 e diferença não lançada = 30; pago 80 → **paga**. Nubank dez: venceu 14/12 sem pagamento → **vencida**.
+
+### C08 · Limite do cartão
+- **Usado** = Σ "falta pagar" de todas as faturas do cartão, inclusive as futuras.
+- **Disponível** = limite − usado. **% usado** = usado ÷ limite.
+- Exemplo, Nubank: 120 (dez) + 1.000 (TV, jan a out) = 1.120 usados → disponível **780** (58,9%).
+
+### C09 · Dívidas
+| Campo | Fórmula |
+|---|---|
+| Saldo | original + juros + acréscimos − descontos − pagamentos anteriores − pagamentos pela plataforma (mínimo 0) |
+| % quitado | (pagamentos anteriores + descontos + pagamentos) ÷ (original + juros + acréscimos) |
+| Juros do mês (estimado) | saldo × taxa |
+| Meses sem juros | ⌈saldo ÷ parcela⌉ |
+| Meses com juros | ⌈−ln(1 − i·S/P) ÷ ln(1 + i)⌉ (tabela Price; i = taxa, S = saldo, P = parcela) |
+| Alerta | se P ≤ i·S, **a parcela não cobre os juros**: a dívida nunca acaba |
+
+Exemplo, IPVA: 3.205 − 205 (pago antes) − 500 = **2.500**; 22,0% quitado; juros de R$ 50/mês; 5 meses sem juros e **6 com juros**. Uma dívida de R$ 1.000 a 10% a.m. com parcela de R$ 80 dispara o alerta.
+
+### C10 · Metas
+| Campo | Fórmula |
+|---|---|
+| Saldo | saldo inicial + aportes − resgates |
+| % / falta | saldo ÷ alvo · máx(0; alvo − saldo) |
+| Meses restantes | máx(1; meses entre hoje e a data-alvo + 1) |
+| Aporte mensal necessário | falta ÷ meses restantes, arredondado **para cima** no centavo |
+| Média de aportes | aportes líquidos dos 3 meses anteriores ao atual ÷ 3 |
+| Previsão de conclusão | mês atual + ⌈falta ÷ média⌉ (vazio se a média for 0) |
+
+Exemplo, Reserva: saldo de 1.000 (6,7%); 13 meses até dez/27; aporte necessário = 14.000 ÷ 13 = **1.076,93/mês**.
+
+### C11 · Consumo
+Consumo do mês = despesas efetivadas na conta (exceto na conta livre) + **parcelas de cartão da fatura que vence no mês**. Cada item carrega categoria, origem (conta ou cartão) e, no cartão, o cartão, a parcela e quem usou.
+
+### C12 · Consumo por categoria
+Total, quanto foi pela conta e quanto foi pelo cartão. Exemplo, Supermercado dez: 350 (Pix) + 100 (parcela) − 50 (estorno) = **400**, dos quais 50 pelo cartão.
+
+### C12b · Uso dos cartões por pessoa
+Σ parcelas do mês por cartão e por quem usou, na cor da pessoa. Exemplo, dez: Inter/Ana **50** (100 − 50); Nubank/Leo **120**. É só informativo: o pote continua único.
+
+### C13 · Caixa do mês (o que realmente saiu da conta)
+`sobra de caixa = renda − despesas na conta − faturas pagas − dívidas pagas − aportes líquidos em metas − investido líquido − dinheiro livre líquido`
+- **Investido líquido** = transferências para contas de investimento − resgates de volta.
+
+### C14 · Recorrências do mês (Contas fixas, Contas mensais e renda fixa)
+- Aparece no mês M se início ≤ M e (sem fim ou fim ≥ M).
+- Vencimento = dia de vencimento em M (C01).
+- Realizado = lançamento efetivado (ou compra no cartão) vinculado à recorrência naquele mês.
+- Situação: **paga/recebida** se houver realizado; **atrasada** se hoje > vencimento; senão **pendente**.
+- Diferença = realizado − previsto (só nas fixas).
+- **Último valor** = o que foi pago no mês mais recente antes de M. Na conta mensal, ele é a **referência** usada nas estimativas.
+
+| Exemplo, dez | Natureza | Previsto | Último valor | Situação |
+|---|---|---|---|---|
+| Aluguel | fixa | 1.832,11 | — | paga |
+| Luz | fixa | 100,00 | — | pendente |
+| Água | variável (conta mensal) | — | 80,00 (nov) | pendente |
+
+### C15 · Aba Entrada mensal
+Lista = rendas fixas do mês (C14) + rendas variáveis e avulsas lançadas no mês. Totais: recebido por natureza (fixa, variável, avulsa) e previsto × recebido das fixas.
+Exemplo, jan/27: Salário Ana e Salário Leo **pendentes** (fixas) + Vendas ML R$ 500 (variável) + Freela R$ 300 (avulsa), recebidas.
+
+### C16 · Orçamento × realizado (linha a linha)
+**Planejado** = valor digitado no orçamento; se não houver, o padrão do bloco:
+
+| Bloco | Padrão quando não há orçamento | Realizado |
+|---|---|---|
+| Receitas (por categoria) | Σ rendas fixas da categoria + Σ rendas variáveis/avulsas **já lançadas** no mês | receitas efetivadas |
+| Consumo (por categoria) | Σ contas fixas da categoria | consumo C11 |
+| Dívidas | parcela combinada (limitada ao saldo) | pagamentos no mês |
+| Metas | — | aportes − resgates |
+| Dinheiro livre (por membro) | — | transferências para a conta livre − devoluções |
+
+**% usado** = realizado ÷ planejado.
+
+**Situação:**
+- Consumo e livre: **pendente** (planejado, nada realizado ainda), **ok** (< 80%), **atenção** (80–99,9%), **no limite** (100%), **estourado** (> 100%), **sem planejamento** (gastou sem ter planejado).
+- Receitas, dívidas e metas: **atingido** (realizado ≥ planejado) ou **pendente**.
+
+Exemplos: Moradia sem orçamento → planejado 1.832,11 (conta fixa) → no limite. Supermercado 400 de 800 → 50% ok. Livre da Ana: 500 de 400 → estourado.
+Jan/27: renda planejada = 16.000 (fixas) + 800 (variável + avulsa já lançadas) = **16.800**. Renda variável **não é prevista**: ela entra no planejado no momento em que é lançada. A conta mensal, sem valor, não entra no planejado da categoria (só o orçamento digitado entra).
+
+### C17 · Resumo do mês
+| | Planejado | Realizado (competência) |
+|---|---|---|
+| Renda | Σ receitas planejadas | Σ receitas |
+| (−) Consumo | Σ consumo planejado | C11 (conta + cartão) |
+| (−) Dívidas | Σ dívidas planejadas | pagamentos |
+| (−) Metas | Σ metas planejadas | aportes líquidos |
+| (−) Investido | — | aplicações líquidas em contas de investimento |
+| (−) Dinheiro livre | Σ livre planejado | transferências líquidas |
+| **= Sobra** | 16.000 − 2.988,01 − 580 − 1.000 − 900 = **10.531,99** | 16.000 − 2.352,11 − 500 − 1.000 − 200 − 1.000 = **10.947,89** |
+
+O resumo também traz: faturas do mês (200), faturas pagas (80), falta pagar (120), **sobra de caixa** (C13: 11.037,89), contas fixas previstas (1.988,01) e pendentes (155,90), **contas mensais pendentes** (1, estimado em 80,00 pelo último valor), entradas fixas previstas (16.000) e pendentes (0), e a renda do mês por natureza (fixa, variável, avulsa).
+
+**Ainda falta sair neste mês** = Σ máx(0; planejado − realizado) das linhas de consumo, dívidas, metas e livre + faturas do mês em aberto.
+Exemplo, dez: consumo (400 + 80 + 0 + 100 + 55,90 = 635,90) + dívida Loja 80 + fatura Nubank 120 = **835,90**.
+
+> A diferença entre a sobra por competência e a de caixa vem de faturas ainda não pagas e de compras que o banco mostra mas ainda não foram lançadas.
+
+### C18 · Indicadores do mês
+| Indicador | Fórmula | Exemplo |
+|---|---|---|
+| Taxa de poupança | (aportes líquidos em metas + investido) ÷ renda | (1.000 + 200) ÷ 16.000 = 7,5% |
+| Taxa de amortização | dívidas pagas ÷ renda | 3,1% |
+| Comprometimento com crédito | (faturas do mês + dívidas pagas) ÷ renda — **alerta acima de 30%** | 4,4% |
+| Comprometimento com fixas | contas fixas de despesa do mês ÷ renda | 12,4% |
+| Consumo essencial | Σ categorias essenciais · % do consumo | 2.232,11 · 94,9% |
+| Reserva em meses | saldo da reserva ÷ média do consumo essencial dos 3 meses anteriores (meses com dados) | 1.000 ÷ 2.480 = 0,4 |
+| Variação × mês anterior | (atual − anterior) ÷ \|anterior\|; vazio se o anterior for 0 | consumo −5,2% |
+
+### C19 · Posição atual
+| Campo | Fórmula | Exemplo |
+|---|---|---|
+| Saldo em contas | Σ saldos (exceto livre), incluindo investimentos | 13.037,89 + 2.000 + 200 = 15.237,89 |
+| Patrimônio líquido | saldo em contas − faturas em aberto (todas) − saldo das dívidas | 15.237,89 − 1.320 − 6.160 = **7.757,89** |
+| Saldo líquido | Σ saldos de corrente, poupança e carteira | 15.037,89 |
+| **Disponível para gastar** até o fim do mês | saldo líquido − metas guardadas nessas contas − faturas que vencem até o fim do mês − contas pendentes na conta (fixas pelo valor; mensais pelo **último valor pago**) − dívidas, metas e livre planejados e ainda não feitos | 15.037,89 − 1.000 − 120 − 100 (luz) − 80 (água) − 80 (dívida) = **13.657,89** |
+
+- Os saldos das metas já estão dentro das contas: por isso são subtraídos no disponível e não somados no patrimônio.
+- Dinheiro em conta de investimento conta no patrimônio, mas **não** no disponível para gastar.
+
+### C20 · Exportação: resumo do período
+Para cada mês entre o mês inicial e o final: o resumo C17 (renda, consumo conta/cartão, dívidas, metas, investido, livre, sobra, faturas, sobra de caixa) + uma linha **TOTAL** com a soma.
+Exemplo, nov–dez: 2 meses + total; consumo total = 2.480 + 2.352,11 = **4.832,11**.
+
+### C21 · Exportação: movimentos do período
+Todos os movimentos efetivados com competência no período, classificados por **grupo** (os filtros da aba Exportar):
+
+| Grupo | O que entra | Sinal |
+|---|---|---|
+| entrada | receitas (exceto na conta livre) | + |
+| saida | despesas na conta + parcelas de cartão (cartão, x/N, quem usou e a cor) | + (estorno −) |
+| divida | pagamentos de dívida | + |
+| investimento | aportes/resgates de metas + aplicações/resgates em contas de investimento | + aplica / − resgata |
+| livre | transferências para/da conta livre | + / − |
+| pagamento_fatura | pagamentos de fatura (para conferir com o extrato) | + |
+
+Exemplo, dez: entrada 16.000 · saída 2.352,11 · dívida 500 · investimento 1.200 · livre 1.000 · pagamento de fatura 80.
+
+> Os totais do grupo **saída** batem com o consumo (C11) e os do **investimento** com metas + investido (C17). Exportação e painel usam a mesma conta.
+
+### C22 · Aba Gastos mensais
+Por categoria de despesa, no mês:
+
+| Coluna | Fórmula |
+|---|---|
+| Planejado | C16: valor do orçamento ou, se não houver, Σ contas fixas da categoria |
+| Pago (conta) | Σ despesas efetivadas na conta (exceto livre) com competência no mês |
+| Cartão | Σ parcelas da categoria nas faturas que vencem no mês (estornos negativos) |
+| Total | Pago + Cartão |
+| Diferença · % · Situação | Planejado − Total · Total ÷ Planejado · regras do C16 |
+
+O **detalhe** de cada categoria lista os itens que formam o Pago e o Cartão. A soma do detalhe é sempre igual ao total da aba (verificado no teste).
+
+| Exemplo, dez | Planejado | Pago | Cartão | Total | Situação |
+|---|---|---|---|---|---|
+| Moradia | 1.832,11 | 1.832,11 | 0 | 1.832,11 | no limite |
+| Supermercado | 800,00 | 350,00 | 50,00 | 400,00 | ok (50%) |
+| Energia | 100,00 | 0 | 0 | 0 | pendente |
+| Lazer | 200,00 | 0 | 120,00 | 120,00 | ok (60%) |
+| Assinaturas | 55,90 | 0 | 0 | 0 | pendente |
+
+As outras seções da aba usam C07 (cartões), C09 e C16 (dívidas), C10 e C16 (metas) e C16 (livre).
+
+---
+
+## 6. Requisitos não funcionais
+
+**Segurança e LGPD**
+- RLS em todas as tabelas, liberando o acesso a quem é membro da casa. As funções de cálculo e de exportação também respeitam o RLS: um usuário de fora recebe resultado vazio.
+- FKs compostas `(casa_id, id)` impedem referências entre casas. Quem usou o cartão precisa ser membro da casa.
+- Pelo app, ninguém altera papel nem cor dos membros.
+- A chave `service_role` nunca vai para o front. Nenhum valor financeiro em logs ou mensagens de erro.
+- Sem CPF, número de conta ou de cartão.
+- Os arquivos exportados são gerados sob demanda e entregues direto ao usuário, sem ficarem armazenados no servidor.
+
+**Dados**
+- `numeric(14,2)` e fuso `America/Sao_Paulo`. Migrations versionadas com Supabase CLI, e o teste `0001_teste.sql` roda a cada mudança.
+- Backup: confirmar o que o plano do Supabase inclui e, se preciso, agendar um `pg_dump` criptografado.
+
+**Atualização automática (como planilha)**
+- Os números não ficam gravados: são **calculados na hora** pelas funções do banco a partir dos lançamentos. Por isso, qualquer inclusão, edição ou exclusão aparece imediatamente em todas as abas (Gastos mensais, Entrada mensal, Contas, Painel e Exportar).
+- Formulários têm botão **Salvar**. Nas grades (ex.: Planejado na aba Gastos mensais), o valor salva ao sair do campo ou com Enter, com indicação "salvo ✓", como numa planilha.
+- **Tempo real entre os dois:** com Supabase Realtime, se a Ana lançar algo no celular, a tela do Leo se atualiza sozinha, sem recarregar.
+
+**Uso**
+- Mobile-first: lançar uma despesa ou compra em até 3 toques. Formatação brasileira (R$ 1.234,56; dd/mm/aaaa).
+- As cores dos usuários têm contraste suficiente, e a situação (paga, vencida, estourado…) nunca é indicada só pela cor: sempre há texto ou ícone.
+
+## 7. Telas do MVP
+1. Login / cadastro e onboarding
+2. **Painel** (resumo C17, indicadores C18, posição C19, a vencer, limites C08, uso dos cartões por pessoa C12b)
+3. **Lançamentos** (lista + lançamento rápido)
+4. **Cartões** (faturas por mês; compras com "x/N" na cor de quem usou; limite)
+5. **Contas** › Contas fixas | Contas mensais (cadastro + visão do mês com o botão Pagar)
+6. **Entrada mensal** (quanto o casal ganhou: fixa, variável e avulsa, com o botão Receber)
+7. **Gastos mensais** (o que saiu no mês, no formato da planilha, C22)
+8. **Orçamento** (planejado × realizado de todos os blocos, C16)
+9. **Dívidas** e **Metas**
+10. **Exportar** (período + xlsx/pdf + filtros)
+11. **Configurações** (contas, cartões, categorias e membros)
+
+## 8. Arquitetura
+
+```
+Navegador / celular (PWA)
+        │
+   Next.js na Vercel ── Server Components + Server Actions (Zod)
+        │                @supabase/ssr (sessão via cookie, chave anon)
+        │                Route Handler /exportar → xlsx (ExcelJS) ou pdf (@react-pdf/renderer)
+        ▼
+   Supabase ── Auth ── Postgres (RLS, triggers, views e funções de cálculo)
+```
+- Escrita: Server Actions → tabelas. As regras ficam no banco (constraints e triggers).
+- Leitura: views `vw_*` e funções `fn_*` via `supabase.rpc()`. O front **não recalcula** nada; só formata.
+- Exportação: o Route Handler chama `fn_resumo_periodo`, `fn_movimentos_periodo` e as demais funções com a sessão do usuário (RLS ativo) e monta o arquivo em memória.
+- Tipos: `supabase gen types typescript`.
+
+## 9. Modelo de dados
+
+```mermaid
+erDiagram
+  casas ||--o{ membros : tem
+  perfis ||--o{ membros : participa
+  casas ||--o{ contas : ""
+  casas ||--o{ categorias : ""
+  casas ||--o{ cartoes : ""
+  casas ||--o{ recorrencias : "contas fixas + entradas mensais"
+  cartoes ||--o{ faturas : "1 por mês de vencimento"
+  cartoes ||--o{ compras_cartao : ""
+  compras_cartao ||--|{ parcelas_cartao : gera
+  faturas ||--o{ parcelas_cartao : contém
+  recorrencias ||--o{ lancamentos : "pago/recebido no mês"
+  recorrencias ||--o{ compras_cartao : "pago no mês (cartão)"
+  casas ||--o{ dividas : ""
+  dividas ||--o{ movimentos_divida : ""
+  casas ||--o{ metas : ""
+  contas ||--o{ lancamentos : "origem / destino"
+  categorias ||--o{ lancamentos : ""
+  faturas ||--o{ lancamentos : "pagamento_fatura"
+  dividas ||--o{ lancamentos : "pagamento_divida"
+  metas ||--o{ lancamentos : "aporte / resgate"
+  membros ||--o{ compras_cartao : "quem usou (cor)"
+  casas ||--o{ orcamento_itens : ""
+```
+
+| Objeto | Descrição |
+|---|---|
+| `casas`, `perfis`, `membros` | Multiusuário; `membros.cor` fixa e única na casa |
+| `contas`, `categorias`, `cartoes` | Cadastros |
+| `recorrencias` | despesa + fixa → Contas fixas · despesa + variável → Contas mensais · receita (sempre fixa) → Entrada mensal (`inicio_mes`, `fim_mes`) |
+| `faturas`, `compras_cartao`, `parcelas_cartao` | Cartão (faturas e parcelas são derivadas); `compras_cartao.responsavel_id` = quem usou |
+| `dividas`, `movimentos_divida`, `metas` | Dívidas e objetivos |
+| `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa) |
+| `orcamento_itens` | Planejado manual |
+| `audit_log` | Histórico |
+| Views | `vw_saldo_contas`, `vw_parcelas`, `vw_faturas`, `vw_limite_cartoes`, `vw_saldo_dividas`, `vw_saldo_metas`, `vw_consumo_itens`, `vw_gastos_categoria`, `vw_cartao_pessoa`, `vw_caixa_mensal` |
+| Funções do mês (rpc) | `fn_recorrencias_mes`, `fn_entradas_mes`, `fn_gastos_mes`, `fn_gastos_itens`, `fn_orcamento_mes`, `fn_resumo_mes`, `fn_indicadores`, `fn_posicao` |
+| Funções de exportação (rpc) | `fn_resumo_periodo`, `fn_movimentos_periodo` |
+| Funções de cadastro | `fn_criar_casa`, `fn_adicionar_membro` |
+
+### Validação (30/11/2026, PostgreSQL 16)
+O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calculados à mão. **Todos passaram:**
+- Competência, parcelas, faturas, limite, saldos, dívidas (com e sem juros), metas, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais (com detalhe), consumo, uso do cartão por pessoa, orçamento, resumo, indicadores, posição e exportação (resumo do período e movimentos por grupo).
+- **7 bloqueios** confirmados:
+  - pagar a mesma conta fixa duas vezes no mês;
+  - categoria de receita numa compra;
+  - membro tentando virar admin;
+  - membro tentando trocar a cor;
+  - "quem usa" numa conta fixa paga na conta;
+  - receita marcada como fixa sem vir da Entrada mensal;
+  - renda variável cadastrada para se repetir (ela tem que ser lançada à mão).
+- Além disso: um usuário de fora não vê nenhum dado, nem nas funções de cálculo e exportação.
+
+---
+
+## 10. Pontos em aberto
+Nenhum. O documento aguarda aprovação para iniciar o desenvolvimento (projeto Next.js + Supabase).

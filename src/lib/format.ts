@@ -1,0 +1,77 @@
+/**
+ * Formatação e datas no padrão brasileiro.
+ * O app NÃO recalcula nada: os números vêm prontos das funções do banco (fn_*).
+ * Aqui só formatamos para exibir.
+ */
+
+export const FUSO = "America/Sao_Paulo";
+
+const brlFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const pctFmt = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+/** numeric do Postgres pode chegar como number ou string. */
+export function num(valor: number | string | null | undefined): number | null {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = typeof valor === "number" ? valor : Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** R$ 1.234,56 · vazio vira "—" (divisão por zero, sem dado). */
+export function brl(valor: number | string | null | undefined): string {
+  const n = num(valor);
+  return n === null ? "—" : brlFmt.format(n);
+}
+
+/** 12,3% · vazio vira "—". O banco já entrega o percentual (ex.: 12.3). */
+export function pct(valor: number | string | null | undefined): string {
+  const n = num(valor);
+  return n === null ? "—" : `${pctFmt.format(n)}%`;
+}
+
+/** "2026-12-15" → "15/12/2026" (sem conversão de fuso: é uma data, não um instante). */
+export function dataBR(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const [a, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${a}`;
+}
+
+/** Hoje no fuso de São Paulo, como "AAAA-MM-DD". */
+export function hojeISO(agora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(agora);
+}
+
+/** Competência (1º dia do mês) do mês atual em São Paulo. */
+export function mesAtual(agora: Date = new Date()): string {
+  return `${hojeISO(agora).slice(0, 7)}-01`;
+}
+
+/**
+ * Lê ?mes=AAAA-MM (ou AAAA-MM-DD) e devolve a competência "AAAA-MM-01".
+ * Valor inválido ou ausente → mês atual.
+ */
+export function competenciaDe(param: string | string[] | undefined, agora: Date = new Date()): string {
+  const v = Array.isArray(param) ? param[0] : param;
+  const m = v?.match(/^(\d{4})-(0[1-9]|1[0-2])(?:-\d{2})?$/);
+  return m ? `${m[1]}-${m[2]}-01` : mesAtual(agora);
+}
+
+/** Soma (ou subtrai) meses de uma competência. */
+export function somarMeses(competencia: string, meses: number): string {
+  const [a, m] = competencia.split("-").map(Number);
+  const total = a * 12 + (m - 1) + meses;
+  const ano = Math.floor(total / 12);
+  const mes = (total % 12) + 1;
+  return `${ano}-${String(mes).padStart(2, "0")}-01`;
+}
+
+/** "2026-12-01" → "Dez 2026" */
+export function nomeMes(competencia: string): string {
+  const [a, m] = competencia.split("-").map(Number);
+  return `${MESES[m - 1]} ${a}`;
+}
+
+/** "2026-12-01" → "2026-12" (formato da URL) */
+export function mesParam(competencia: string): string {
+  return competencia.slice(0, 7);
+}

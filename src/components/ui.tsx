@@ -1,0 +1,95 @@
+import type { ComponentProps, ReactNode } from "react";
+
+/** Componentes visuais simples (Tailwind), sem dependências externas. */
+
+export function Card({ titulo, children, className = "" }: { titulo?: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${className}`}>
+      {titulo && <h2 className="mb-3 text-sm font-semibold text-zinc-500 dark:text-zinc-400">{titulo}</h2>}
+      {children}
+    </section>
+  );
+}
+
+export function Botao({ variante = "primario", className = "", ...props }: ComponentProps<"button"> & { variante?: "primario" | "secundario" }) {
+  const estilo =
+    variante === "primario"
+      ? "bg-emerald-700 text-white hover:bg-emerald-800 disabled:bg-emerald-700/50"
+      : "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+  return (
+    <button
+      className={`inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed ${estilo} ${className}`}
+      {...props}
+    />
+  );
+}
+
+export function Campo({ rotulo, id, ...props }: ComponentProps<"input"> & { rotulo: string; id: string }) {
+  return (
+    <label htmlFor={id} className="flex flex-col gap-1 text-sm">
+      <span className="font-medium text-zinc-700 dark:text-zinc-300">{rotulo}</span>
+      <input
+        id={id}
+        className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+        {...props}
+      />
+    </label>
+  );
+}
+
+export function Mensagem({ tipo, children }: { tipo: "erro" | "ok"; children: ReactNode }) {
+  const estilo =
+    tipo === "erro"
+      ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+      : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200";
+  return (
+    <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${estilo}`}>
+      {children}
+    </p>
+  );
+}
+
+/** Linha "rótulo .... valor" usada nos resumos. */
+export function Linha({ rotulo, valor, destaque = false, negativo = false }: { rotulo: string; valor: string; destaque?: boolean; negativo?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-4 py-1 text-sm ${destaque ? "border-t border-zinc-200 pt-2 font-semibold dark:border-zinc-800" : ""}`}>
+      <span className="text-zinc-600 dark:text-zinc-400">{rotulo}</span>
+      <span className={`tabular-nums ${negativo ? "text-red-700 dark:text-red-400" : "text-zinc-900 dark:text-zinc-100"}`}>{valor}</span>
+    </div>
+  );
+}
+
+export function Carregando({ texto = "Carregando…" }: { texto?: string }) {
+  return <p className="animate-pulse text-sm text-zinc-500">{texto}</p>;
+}
+
+/** Cores fixas que podem ser escolhidas para cada pessoa (contraste AA sobre branco). */
+export const CORES_PESSOA = [
+  { nome: "Azul", valor: "#2563EB" },
+  { nome: "Rosa", valor: "#DB2777" },
+  { nome: "Verde", valor: "#15803D" },
+  { nome: "Laranja", valor: "#C2410C" },
+  { nome: "Roxo", valor: "#7C3AED" },
+  { nome: "Ciano", valor: "#0E7490" },
+] as const;
+
+export function SeletorCor({ nome, padrao, indisponiveis = [] }: { nome: string; padrao?: string; indisponiveis?: string[] }) {
+  return (
+    <fieldset className="flex flex-col gap-2 text-sm">
+      <legend className="mb-1 font-medium text-zinc-700 dark:text-zinc-300">Cor da pessoa (fixa, usada nas compras de cartão)</legend>
+      <div className="flex flex-wrap gap-2">
+        {CORES_PESSOA.map((cor) => {
+          const ocupada = indisponiveis.map((c) => c.toUpperCase()).includes(cor.valor);
+          return (
+            <label key={cor.valor} className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${ocupada ? "opacity-40" : "cursor-pointer"} border-zinc-300 dark:border-zinc-700`}>
+              <input type="radio" name={nome} value={cor.valor} defaultChecked={cor.valor === padrao} disabled={ocupada} required />
+              <span aria-hidden className="size-4 rounded-full" style={{ backgroundColor: cor.valor }} />
+              {cor.nome}
+              {ocupada && <span className="sr-only">(já usada)</span>}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}

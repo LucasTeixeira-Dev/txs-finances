@@ -1,0 +1,280 @@
+-- =============================================================================
+-- TxS Finances • Cenário de teste da migration 0001 (v0.5)
+-- Rodar após a migration (local: depois de supabase_stub.sql).
+-- Cada ok() falha com erro se o valor calculado não bater com o conferido à mão.
+-- "Hoje" fixado em 15/12/2026; mês testado: dez/2026.
+-- =============================================================================
+\set ON_ERROR_STOP on
+\set QUIET on
+
+create or replace function public.ok(p_rotulo text, p_obtido anyelement, p_esperado anyelement) returns text
+language plpgsql as $$
+begin
+  if p_obtido is distinct from p_esperado then
+    raise exception 'FALHOU: % → obtido %, esperado %', p_rotulo, p_obtido, p_esperado;
+  end if;
+  return 'ok  ' || p_rotulo;
+end $$;
+
+insert into auth.users values
+ ('11111111-1111-1111-1111-111111111111', 'leo@exemplo.com'),
+ ('22222222-2222-2222-2222-222222222222', 'ana@exemplo.com'),
+ ('33333333-3333-3333-3333-333333333333', 'intruso@exemplo.com');
+
+set role authenticated;
+set app.hoje = '2026-12-15';
+\set L '11111111-1111-1111-1111-111111111111'
+\set B '22222222-2222-2222-2222-222222222222'
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+
+-- ---------------------------------------------------------------- cadastro inicial
+select fn_criar_casa('Casa de teste', '#2563EB') as casa \gset
+select fn_adicionar_membro(:'casa', 'ana@exemplo.com', '#DB2777') \g /dev/null
+select ok('nada semeado', (select count(*) from categorias), 0::bigint);
+
+insert into contas (casa_id, nome, tipo, saldo_inicial, data_saldo_inicial) values (:'casa', 'Conjunta', 'corrente', 2000, '2026-11-30') returning id as cj \gset
+insert into contas (casa_id, nome, tipo, saldo_inicial, data_saldo_inicial) values (:'casa', 'Poupança', 'poupanca', 1000, '2026-11-30') returning id as pp \gset
+insert into contas (casa_id, nome, tipo, data_saldo_inicial) values (:'casa', 'Investimentos', 'investimento', '2026-11-30') returning id as inv \gset
+insert into contas (casa_id, nome, tipo, titular_id, data_saldo_inicial) values (:'casa', 'Livre Leo', 'livre', :'L', '2026-11-30') returning id as ll \gset
+insert into contas (casa_id, nome, tipo, titular_id, data_saldo_inicial) values (:'casa', 'Livre Ana', 'livre', :'B', '2026-11-30') returning id as lb \gset
+
+insert into categorias (casa_id, nome, tipo) values (:'casa', 'Salário', 'receita') returning id as c_sal \gset
+insert into categorias (casa_id, nome, tipo) values (:'casa', 'Renda extra', 'receita') returning id as c_extra \gset
+insert into categorias (casa_id, nome, tipo, essencial) values (:'casa', 'Moradia', 'despesa', true) returning id as c_mor \gset
+insert into categorias (casa_id, nome, tipo, essencial) values (:'casa', 'Energia', 'despesa', true) returning id as c_luz \gset
+insert into categorias (casa_id, nome, tipo, essencial) values (:'casa', 'Água', 'despesa', true) returning id as c_agua \gset
+insert into categorias (casa_id, nome, tipo, essencial) values (:'casa', 'Supermercado', 'despesa', true) returning id as c_sup \gset
+insert into categorias (casa_id, nome, tipo) values (:'casa', 'Lazer', 'despesa') returning id as c_laz \gset
+insert into categorias (casa_id, nome, tipo) values (:'casa', 'Assinaturas', 'despesa') returning id as c_ass \gset
+
+insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa', 'Inter', :'B', 7000, 6, 12) returning id as k_inter \gset
+insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa', 'Nubank', :'L', 1900, 5, 14) returning id as k_nu \gset
+
+-- ---------------------------------------------------------------- contas fixas (despesa) e entrada mensal (receita)
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'Aluguel', 'despesa', :'c_mor', 1832.11, 10, :'cj', '2026-12-01') returning id as f_alug \gset
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'Luz', 'despesa', :'c_luz', 100, 15, :'cj', '2026-12-01');
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, forma, cartao_id, responsavel_id, inicio_mes)
+values (:'casa', 'Netflix', 'despesa', :'c_ass', 55.90, 20, 'cartao', :'k_nu', :'L', '2026-12-01');
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'Salário Ana', 'receita', :'c_sal', 12000, 5, :'cj', '2026-12-01') returning id as f_sb \gset
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'Salário Leo', 'receita', :'c_sal', 4000, 5, :'cj', '2026-12-01') returning id as f_sl \gset
+-- conta MENSAL (variável): lembrete sem valor, desde novembro
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'Água', 'despesa', 'variavel', :'c_agua', 18, :'cj', '2026-11-01') returning id as f_agua \gset
+-- removida em novembro: não pode aparecer em dezembro
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes, fim_mes)
+values (:'casa', 'Academia', 'despesa', :'c_laz', 100, 5, :'cj', '2026-11-01', '2026-11-01');
+
+-- ---------------------------------------------------------------- novembro (histórico p/ médias)
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa', 'despesa', 'Água nov', 80, '2026-11-15', :'cj', :'c_agua', :'f_agua');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id) values
+ (:'casa', 'despesa', 'Mercado nov', 600, '2026-11-20', :'cj', :'c_sup'),
+ (:'casa', 'despesa', 'Aluguel nov', 1800, '2026-11-10', :'cj', :'c_mor');
+
+-- ---------------------------------------------------------------- dezembro: lançamentos
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, recorrencia_id) values
+ (:'casa', 'receita', 'Salário Ana',   12000, '2026-12-05', :'cj', :'c_sal', :'f_sb'),
+ (:'casa', 'receita', 'Salário Leo',  4000, '2026-12-05', :'cj', :'c_sal', :'f_sl');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa', 'despesa', 'Aluguel', 1832.11, '2026-12-10', :'cj', :'c_mor', :'f_alug');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id)
+values (:'casa', 'despesa', 'Mercado', 350, '2026-12-08', :'cj', :'c_sup');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id)
+values (:'casa', 'transferencia', 'Aplicação', 200, '2026-12-07', :'cj', :'inv');
+-- janeiro: renda avulsa e renda variável, lançadas à mão (aba Entrada mensal)
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita) values
+ (:'casa', 'receita', 'Freela', 300, '2027-01-08', :'cj', :'c_extra', 'avulsa'),
+ (:'casa', 'receita', 'Vendas ML', 500, '2027-01-09', :'cj', :'c_extra', 'variavel');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id) values
+ (:'casa', 'transferencia', 'Livre Leo', 500, '2026-12-05', :'cj', :'ll'),
+ (:'casa', 'transferencia', 'Livre Ana',   500, '2026-12-05', :'cj', :'lb');
+
+-- ---------------------------------------------------------------- cartões
+insert into compras_cartao (casa_id, cartao_id, data_compra, descricao, categoria_id, valor_total, num_parcelas, responsavel_id) values
+ (:'casa', :'k_inter', '2026-11-20', 'Mercado grande', :'c_sup', 300, 3, :'B'),   -- vence dez, jan, fev
+ (:'casa', :'k_inter', '2026-11-25', 'Estorno mercado', :'c_sup', -50, 1, :'B'),  -- crédito em dez
+ (:'casa', :'k_nu',    '2026-12-03', 'Cinema', :'c_laz', 120, 1, :'L'),           -- 03 < fecha 05 → vence 14/12
+ (:'casa', :'k_nu',    '2026-12-10', 'TV', :'c_laz', 1000, 10, :'L');             -- 10 ≥ 05 → jan a out/27
+update faturas set valor_informado = 80
+ where cartao_id = :'k_inter' and competencia = '2026-12-01';                     -- banco mostra 80 (30 não lançados)
+select id as fat_inter_dez from faturas where cartao_id = :'k_inter' and competencia = '2026-12-01' \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, fatura_id)
+values (:'casa', 'pagamento_fatura', 'Fatura Inter dez', 80, '2026-12-12', :'cj', :'fat_inter_dez');
+
+-- ---------------------------------------------------------------- dívidas
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada)
+values (:'casa', 'IPVA', 'governo', 3205, '2026-01-01', 2.0, 500) returning id as d_ipva \gset
+insert into movimentos_divida (casa_id, divida_id, data, tipo, valor) values (:'casa', :'d_ipva', '2026-10-01', 'pagamento_anterior', 205);
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, divida_id)
+values (:'casa', 'pagamento_divida', 'IPVA', 500, '2026-12-10', :'cj', :'d_ipva');
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio) values (:'casa', 'Bosco', 'pessoa', 2660, '2026-01-01');
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada)
+values (:'casa', 'Loja', 'empresa', 1000, '2026-06-01', 10, 80);
+
+-- ---------------------------------------------------------------- metas
+insert into metas (casa_id, nome, valor_alvo, data_alvo, conta_id, reserva_emergencia)
+values (:'casa', 'Reserva de emergência', 15000, '2027-12-01', :'pp', true) returning id as m_res \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id, meta_id)
+values (:'casa', 'aporte_meta', 'Reserva dez', 1000, '2026-12-06', :'cj', :'pp', :'m_res');
+
+-- ---------------------------------------------------------------- orçamento dez (manual)
+insert into orcamento_itens (casa_id, competencia, alvo, categoria_id, valor_planejado) values
+ (:'casa', '2026-12-01', 'categoria', :'c_sup', 800),
+ (:'casa', '2026-12-01', 'categoria', :'c_laz', 200);
+insert into orcamento_itens (casa_id, competencia, alvo, meta_id, valor_planejado) values (:'casa', '2026-12-01', 'meta', :'m_res', 1000);
+insert into orcamento_itens (casa_id, competencia, alvo, membro_id, valor_planejado) values
+ (:'casa', '2026-12-01', 'livre', :'L', 500),
+ (:'casa', '2026-12-01', 'livre', :'B', 400);
+
+\unset QUIET
+\echo '=== C02/C04 competência e parcelas'
+select ok('compra 20/11 Inter vence dez',  fn_competencia_compra(:'k_inter', '2026-11-20'), '2026-12-01'::date);
+select ok('compra 05/11 Inter vence nov',  fn_competencia_compra(:'k_inter', '2026-11-05'), '2026-11-01'::date);
+select ok('compra 10/12 Nubank vence jan', fn_competencia_compra(:'k_nu', '2026-12-10'), '2027-01-01'::date);
+select ok('TV 10x: última parcela em out/27', (select max(competencia) from vw_parcelas where descricao = 'TV'), '2027-10-01'::date);
+select ok('TV parcela de jan = 1/10', (select parcela_texto from vw_parcelas where descricao = 'TV' and competencia = '2027-01-01'), '1/10');
+select ok('cor da parcela = cor do Leo', (select distinct cor_responsavel from vw_parcelas where descricao = 'TV'), '#2563EB');
+select ok('soma das parcelas = total', (select sum(valor) from vw_parcelas where descricao = 'Mercado grande'), 300.00);
+
+\echo '=== C07/C08 faturas e limite'
+select ok('Inter dez previsto (100 - 50)', previsto, 50.00) from vw_faturas where id = :'fat_inter_dez';
+select ok('Inter dez valor = informado', valor, 80.00) from vw_faturas where id = :'fat_inter_dez';
+select ok('Inter dez diferença não lançada', diferenca_nao_lancada, 30.00) from vw_faturas where id = :'fat_inter_dez';
+select ok('Inter dez paga', situacao, 'paga') from vw_faturas where id = :'fat_inter_dez';
+select ok('Nubank dez vencida (14/12)', situacao, 'vencida') from vw_faturas where cartao = 'Nubank' and competencia = '2026-12-01';
+select ok('Nubank jan aberta', situacao, 'aberta') from vw_faturas where cartao = 'Nubank' and competencia = '2027-01-01';
+select ok('Inter limite usado', usado, 200.00) from vw_limite_cartoes where nome = 'Inter';
+select ok('Nubank disponível (1900 - 120 - 1000)', disponivel, 780.00) from vw_limite_cartoes where nome = 'Nubank';
+select ok('Nubank % usado', pct_usado, 58.9) from vw_limite_cartoes where nome = 'Nubank';
+
+\echo '=== C05 saldos'
+select ok('saldo Conjunta (após aplicar 200)', saldo, 13037.89) from vw_saldo_contas where nome = 'Conjunta';
+select ok('saldo Poupança', saldo, 2000.00) from vw_saldo_contas where nome = 'Poupança';
+select ok('saldo Investimentos', saldo, 200.00) from vw_saldo_contas where nome = 'Investimentos';
+select ok('conta livre sem saldo', saldo, null::numeric) from vw_saldo_contas where nome = 'Livre Ana';
+
+\echo '=== C09 dívidas'
+select ok('IPVA saldo', saldo, 2500.00) from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA % quitado', pct_quitado, 22.0) from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA juros do mês', juros_mes_estimado, 50.00) from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA meses sem juros', meses_sem_juros, 5) from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA meses com juros', meses_com_juros, 6) from vw_saldo_dividas where credor = 'IPVA';
+select ok('Loja: parcela não cobre juros', alerta_parcela_nao_cobre_juros, true) from vw_saldo_dividas where credor = 'Loja';
+select ok('Loja: prazo indefinido', meses_com_juros, null::int) from vw_saldo_dividas where credor = 'Loja';
+
+\echo '=== C10 metas'
+select ok('reserva saldo', saldo, 1000.00) from vw_saldo_metas;
+select ok('reserva %', pct, 6.7) from vw_saldo_metas;
+select ok('reserva meses restantes', meses_restantes, 13) from vw_saldo_metas;
+select ok('reserva aporte necessário', aporte_mensal_necessario, 1076.93) from vw_saldo_metas;
+
+\echo '=== C14/C15 contas fixas e entrada mensal'
+select ok('6 recorrências em dez (Academia removida)', (select count(*) from fn_recorrencias_mes(:'casa', '2026-12-01')), 6::bigint);
+select ok('Aluguel paga', situacao, 'paga') from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Aluguel';
+select ok('Luz pendente (vence hoje)', situacao, 'pendente') from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Luz';
+select ok('Academia aparece em nov', (select count(*) from fn_recorrencias_mes(:'casa', '2026-11-01') where descricao = 'Academia'), 1::bigint);
+select ok('Netflix no cartão, responsável Leo', (select responsavel_id::text from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Netflix'), :'L');
+select ok('entradas dez: 2 mensais recebidas', (select count(*) from fn_entradas_mes(:'casa', '2026-12-01') where situacao = 'recebida'), 2::bigint);
+select ok('entradas jan: 2 fixas pendentes + variável + avulsa', (select string_agg(natureza || ':' || situacao, ',' order by natureza, descricao) from fn_entradas_mes(:'casa', '2027-01-01')), 'fixa:pendente,fixa:pendente,variavel:recebida,avulsa:recebida');
+select ok('salário lançado via Receber vira renda fixa', (select count(*) from lancamentos where natureza_receita = 'fixa'), 2::bigint);
+select ok('Água (conta mensal) pendente em dez', situacao, 'pendente') from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Água';
+select ok('Água: último valor pago (nov)', ultimo_valor || ' em ' || ultimo_mes, '80.00 em 2026-11-01') from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Água';
+select ok('Água: sem valor previsto', valor_previsto, null::numeric) from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Água';
+select ok('Aluguel volta em jan', (select situacao from fn_recorrencias_mes(:'casa', '2027-01-01') where descricao = 'Aluguel'), 'pendente');
+
+\echo '=== C11/C12 consumo'
+select ok('Supermercado (350 + 100 - 50)', valor, 400.00) from vw_gastos_categoria where categoria = 'Supermercado' and competencia = '2026-12-01';
+select ok('Supermercado via cartão', via_cartao, 50.00) from vw_gastos_categoria where categoria = 'Supermercado' and competencia = '2026-12-01';
+select ok('cartão Inter dez, Ana (100 - 50)', valor, 50.00) from vw_cartao_pessoa where nome = 'ana' and competencia = '2026-12-01';
+select ok('cartão Nubank dez, Leo', valor, 120.00) from vw_cartao_pessoa where nome = 'leo' and competencia = '2026-12-01';
+select ok('cor Ana no cartão', cor, '#DB2777') from vw_cartao_pessoa where nome = 'ana' and competencia = '2026-12-01';
+
+\echo '=== C16 orçamento'
+select ok('Moradia planejado vem da conta fixa', planejado, 1832.11) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Moradia';
+select ok('Moradia no limite', situacao, 'no_limite') from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Moradia';
+select ok('Supermercado 50%', pct, 50.0) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Supermercado';
+select ok('Salário planejado = fixas', planejado, 16000.00) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Salário';
+select ok('IPVA planejado = parcela', planejado, 500.00) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'IPVA';
+select ok('Loja pendente', situacao, 'pendente') from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Loja';
+select ok('Bosco fora (sem parcela, sem pagamento)', (select count(*) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Bosco'), 0::bigint);
+select ok('livre Ana estourado', situacao, 'estourado') from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'ana';
+
+\echo '=== C22 aba Gastos mensais'
+select ok('Supermercado: planejado/conta/cartão/total', (select planejado || '/' || pago_conta || '/' || cartao || '/' || total from fn_gastos_mes(:'casa', '2026-12-01') where categoria = 'Supermercado'), '800.00/350.00/50.00/400.00');
+select ok('Energia planejada e não paga = pendente', situacao, 'pendente') from fn_gastos_mes(:'casa', '2026-12-01') where categoria = 'Energia';
+select ok('Moradia no limite', situacao, 'no_limite') from fn_gastos_mes(:'casa', '2026-12-01') where categoria = 'Moradia';
+select ok('5 categorias de despesa na aba', (select count(*) from fn_gastos_mes(:'casa', '2026-12-01')), 5::bigint);
+select ok('detalhe Supermercado: 3 itens (Pix, 1/3, estorno)', (select count(*) from fn_gastos_itens(:'casa', '2026-12-01') where categoria_id = :'c_sup'), 3::bigint);
+select ok('detalhe: itens de cartão com cor', (select count(*) from fn_gastos_itens(:'casa', '2026-12-01') where origem = 'cartao' and cor is not null), 3::bigint);
+select ok('soma do detalhe = total da aba', (select sum(valor) from fn_gastos_itens(:'casa', '2026-12-01')), (select sum(total) from fn_gastos_mes(:'casa', '2026-12-01')));
+
+\echo '=== C17 resumo do mês'
+select ok('consumo planejado', consumo_planejado, 2988.01) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('sobra planejada', sobra_planejada, 10531.99) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('consumo realizado', consumo, 2352.11) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('investido', investido, 200.00) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('sobra (competência)', sobra, 10947.89) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('faturas do mês', faturas_do_mes, 200.00) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('sobra de caixa', sobra_caixa, 11037.89) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('fixas pendentes', fixas_pendentes, 155.90) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('entradas previstas', entradas_previstas, 16000.00) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('ainda falta sair (635,90 + 120 + 80)', falta_sair_mes, 835.90) from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('contas mensais pendentes: 1 (Água, ~80)', contas_mensais_pendentes || '/' || contas_mensais_estimado, '1/80.00') from fn_resumo_mes(:'casa', '2026-12-01');
+select ok('jan: renda fixa/variável/avulsa', renda_fixa || '/' || renda_variavel || '/' || renda_avulsa, '0/500.00/300.00') from fn_resumo_mes(:'casa', '2027-01-01');
+select ok('jan: planejado Renda extra = variáveis já lançadas', planejado || '/' || situacao, '800.00/atingido') from fn_orcamento_mes(:'casa', '2027-01-01') where nome = 'Renda extra';
+select ok('jan: renda planejada = 16.000 fixa + 800 lançada', renda_planejada, 16800.00) from fn_resumo_mes(:'casa', '2027-01-01');
+
+\echo '=== C18 indicadores'
+select ok('taxa de poupança ((1000 + 200) / 16000)', taxa_poupanca, 7.5) from fn_indicadores(:'casa', '2026-12-01');
+select ok('comprometimento crédito', comprometimento_credito, 4.4) from fn_indicadores(:'casa', '2026-12-01');
+select ok('comprometimento fixas', comprometimento_fixas, 12.4) from fn_indicadores(:'casa', '2026-12-01');
+select ok('% essencial', pct_essencial, 94.9) from fn_indicadores(:'casa', '2026-12-01');
+select ok('reserva em meses (1000 / 2480)', reserva_meses, 0.4) from fn_indicadores(:'casa', '2026-12-01');
+select ok('variação do consumo ((2352,11 - 2480) / 2480)', consumo_var_pct, -5.2) from fn_indicadores(:'casa', '2026-12-01');
+select ok('renda nov = 0 → variação nula', renda_var_pct, null::numeric) from fn_indicadores(:'casa', '2026-12-01');
+
+\echo '=== C19 posição atual'
+select ok('patrimônio líquido', patrimonio_liquido, 7757.89) from fn_posicao(:'casa');
+select ok('disponível (sem investimento; Água pelo último valor)', disponivel_para_gastar, 13657.89) from fn_posicao(:'casa');
+
+\echo '=== C20/C21 exportação'
+select ok('resumo nov-dez: 2 meses + total', (select count(*) from fn_resumo_periodo(:'casa', '2026-11-01', '2026-12-01')), 3::bigint);
+select ok('resumo nov-dez: consumo total', (select consumo from fn_resumo_periodo(:'casa', '2026-11-01', '2026-12-01') where competencia is null), 4832.11);
+select ok('export dez por grupo', (select string_agg(grupo || '=' || total, ' ' order by grupo) from
+  (select grupo, sum(valor) as total from fn_movimentos_periodo(:'casa', '2026-12-01', '2026-12-31') group by grupo) t),
+  'divida=500.00 entrada=16000.00 investimento=1200.00 livre=1000.00 pagamento_fatura=80.00 saida=2352.11');
+select ok('export: saídas de cartão com cor', (select count(*) from fn_movimentos_periodo(:'casa', '2026-12-01', '2026-12-31') where grupo = 'saida' and cor is not null), 3::bigint);
+
+\echo '=== Regras e segurança'
+\set ON_ERROR_STOP off
+\set QUIET on
+\echo '>> espera erro: pagar a mesma conta fixa 2x no mês'
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa', 'despesa', 'Aluguel de novo', 1832.11, '2026-12-11', :'cj', :'c_mor', :'f_alug');
+\echo '>> espera erro: compra no cartão com categoria de receita'
+insert into compras_cartao (casa_id, cartao_id, data_compra, descricao, categoria_id, valor_total)
+values (:'casa', :'k_nu', '2026-12-01', 'x', :'c_sal', 10);
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+\echo '>> espera erro: Ana tentando virar admin'
+update membros set papel = 'admin' where usuario_id = :'B';
+\echo '>> espera erro: cor é fixa'
+update membros set cor = '#BE185D' where usuario_id = :'B';
+\echo '>> espera erro: receita "fixa" sem vir de uma entrada mensal'
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita)
+values (:'casa', 'receita', 'x', 10, '2026-12-01', :'cj', :'c_extra', 'fixa');
+\echo '>> espera erro: renda variável como recorrência (tem que ser lançada à mão)'
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, conta_id, inicio_mes)
+values (:'casa', 'x', 'receita', 'variavel', :'c_extra', 1, :'cj', '2026-12-01');
+\echo '>> espera erro: responsável em conta fixa paga na conta'
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, responsavel_id, inicio_mes)
+values (:'casa', 'x', 'despesa', :'c_luz', 10, 1, :'cj', :'L', '2026-12-01');
+\unset QUIET
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso: 0 lançamentos', (select count(*) from lancamentos), 0::bigint);
+select ok('intruso: 0 fixas no mês', (select count(*) from fn_recorrencias_mes(:'casa', '2026-12-01')), 0::bigint);
+select ok('intruso: resumo zerado', (select consumo from fn_resumo_mes(:'casa', '2026-12-01')), 0::numeric);
+select ok('intruso: export vazio', (select count(*) from fn_movimentos_periodo(:'casa', '2026-01-01', '2027-12-31')), 0::bigint);
