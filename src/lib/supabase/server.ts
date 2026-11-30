@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getEnv } from "@/lib/env";
 
@@ -8,6 +9,9 @@ import { getEnv } from "@/lib/env";
  * Crie um por requisição: ele lê a sessão do cookie e respeita o RLS do usuário.
  */
 export async function createClient() {
+  // A biblioteca do Supabase usa Date.now() (validade do token). Com Cache Components,
+  // io() tira o que vem depois da pré-renderização; numa requisição real resolve na hora.
+  await io();
   const cookieStore = await cookies();
   const env = getEnv();
 

@@ -278,3 +278,19 @@ select ok('intruso: 0 lançamentos', (select count(*) from lancamentos), 0::bigi
 select ok('intruso: 0 fixas no mês', (select count(*) from fn_recorrencias_mes(:'casa', '2026-12-01')), 0::bigint);
 select ok('intruso: resumo zerado', (select consumo from fn_resumo_mes(:'casa', '2026-12-01')), 0::numeric);
 select ok('intruso: export vazio', (select count(*) from fn_movimentos_periodo(:'casa', '2026-01-01', '2027-12-31')), 0::bigint);
+
+\echo '=== Permissões (GRANT): migration 20261130215000_permissoes'
+select ok('authenticated lê todas as tabelas e views', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'v') and not has_table_privilege('authenticated', c.oid, 'SELECT')), 0::bigint);
+select ok('anon sem nenhuma permissão', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')), 0::bigint);
+select ok('authenticated escreve nas 12 tabelas da casa', (select count(*) from unnest(array['contas', 'cartoes', 'categorias', 'recorrencias',
+  'lancamentos', 'faturas', 'compras_cartao', 'parcelas_cartao', 'dividas', 'movimentos_divida', 'metas', 'orcamento_itens']) t
+  where has_table_privilege('authenticated', t, 'INSERT') and has_table_privilege('authenticated', t, 'UPDATE')
+    and has_table_privilege('authenticated', t, 'DELETE')), 12::bigint);
+select ok('casas: sem insert/delete direto', has_table_privilege('authenticated', 'casas', 'INSERT, DELETE'), false);
+select ok('casas/perfis: update só no nome', has_column_privilege('authenticated', 'casas', 'nome', 'UPDATE')
+  and has_column_privilege('authenticated', 'perfis', 'nome', 'UPDATE')
+  and not has_column_privilege('authenticated', 'perfis', 'id', 'UPDATE'), true);
+select ok('membros: sem insert/update direto', has_table_privilege('authenticated', 'membros', 'INSERT, UPDATE'), false);
+select ok('audit_log: só leitura', has_table_privilege('authenticated', 'audit_log', 'INSERT, UPDATE, DELETE'), false);

@@ -10,7 +10,6 @@ do $$ begin
 end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
--- Como no Supabase: tabelas novas do schema public já nascem com permissão para authenticated
+-- Como no Supabase atual: os papéis usam o schema, mas as tabelas NÃO nascem com permissão.
+-- Cada migration dá o GRANT explícito (veja 20261130215000_permissoes.sql).
 grant usage on schema public to authenticated, anon;
-alter default privileges in schema public grant all on tables to authenticated;
-alter default privileges in schema public grant all on sequences to authenticated;
