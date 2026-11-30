@@ -11,5 +11,5 @@ end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 -- Como no Supabase atual: os papéis usam o schema, mas as tabelas NÃO nascem com permissão.
--- Cada migration dá o GRANT explícito (veja 20261130215000_permissoes.sql).
+-- Cada migration dá o GRANT explícito (veja 20261130215308_permissoes.sql).
 grant usage on schema public to authenticated, anon;

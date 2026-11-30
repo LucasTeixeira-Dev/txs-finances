@@ -279,7 +279,7 @@ select ok('intruso: 0 fixas no mês', (select count(*) from fn_recorrencias_mes(
 select ok('intruso: resumo zerado', (select consumo from fn_resumo_mes(:'casa', '2026-12-01')), 0::numeric);
 select ok('intruso: export vazio', (select count(*) from fn_movimentos_periodo(:'casa', '2026-01-01', '2027-12-31')), 0::bigint);
 
-\echo '=== Permissões (GRANT): migration 20261130215000_permissoes'
+\echo '=== Permissões (GRANT): migration 20261130215308_permissoes'
 select ok('authenticated lê todas as tabelas e views', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r', 'v') and not has_table_privilege('authenticated', c.oid, 'SELECT')), 0::bigint);
 select ok('anon sem nenhuma permissão', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
