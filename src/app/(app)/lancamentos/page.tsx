@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BotaoExcluir } from "@/components/formularios";
 import { Card, Carregando, Etiqueta, Expansivel } from "@/components/ui";
 import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEITA } from "@/lib/cadastros";
 import { getCasa, getCategorias, getContas, getLancamentos, type Lancamento } from "@/lib/dados";
 import { brl, competenciaDe, dataBR, hojeISO, mesParam } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 import { excluirLancamento } from "./actions";
-import { ExcluirLancamento, FormularioLancamento, type OpcoesLancamento } from "./formulario";
+import { FormularioLancamento, type OpcoesLancamento } from "./formulario";
 
 export const metadata: Metadata = { title: "Lançamentos" };
 
@@ -16,9 +17,13 @@ const FILTROS = [
   { valor: "despesa", rotulo: "Despesas" },
   { valor: "receita", rotulo: "Receitas" },
   { valor: "transferencia", rotulo: "Transferências" },
+  { valor: "pagamento_fatura", rotulo: "Faturas" },
+  { valor: "pagamento_divida", rotulo: "Dívidas" },
+  { valor: "aporte_meta", rotulo: "Metas" },
 ] as const;
+const FILTRAVEIS = new Set<string>(FILTROS.map((f) => f.valor));
 
-/** Tipos que esta tela edita; os demais (fatura, dívida, meta) ganham telas próprias nas próximas etapas. */
+/** Tipos que esta tela edita; pagamentos de fatura, dívida e meta são lançados nas abas deles (aqui só se exclui). */
 const EDITAVEIS = new Set(["despesa", "receita", "transferencia"]);
 
 export default function PaginaLancamentos({ searchParams }: PageProps<"/lancamentos">) {
@@ -35,7 +40,7 @@ export default function PaginaLancamentos({ searchParams }: PageProps<"/lancamen
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamentos">["searchParams"] }) {
   const params = await searchParams;
   const competencia = competenciaDe(params.mes);
-  const filtro = typeof params.tipo === "string" && EDITAVEIS.has(params.tipo) ? params.tipo : "";
+  const filtro = typeof params.tipo === "string" && FILTRAVEIS.has(params.tipo) ? params.tipo : "";
   const casa = await getCasa();
   const [lancamentos, contas, categorias] = await Promise.all([
     getLancamentos(casa.id, competencia),
@@ -51,7 +56,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
   };
   const nomeConta = new Map(contas.map((c) => [c.id, c.nome]));
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
-  const lista = filtro ? lancamentos.filter((l) => l.tipo === filtro) : lancamentos;
+  const lista = !filtro ? lancamentos
+    : filtro === "aporte_meta" ? lancamentos.filter((l) => l.tipo === "aporte_meta" || l.tipo === "resgate_meta")
+    : lancamentos.filter((l) => l.tipo === filtro);
   const mes = mesParam(competencia);
 
   return (
@@ -125,14 +132,14 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
           {brl(l.valor)}
         </span>
       </div>
-      {EDITAVEIS.has(l.tipo) && (
-        <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-col items-start gap-2">
+        {EDITAVEIS.has(l.tipo) && (
           <Expansivel rotulo="Editar">
             <FormularioLancamento lancamento={l} opcoes={opcoes} hoje={hoje} />
           </Expansivel>
-          <ExcluirLancamento acao={excluirLancamento.bind(null, l.id)} descricao={l.descricao} />
-        </div>
-      )}
+        )}
+        <BotaoExcluir acao={excluirLancamento.bind(null, l.id)} confirmacao={`Excluir o lançamento "${l.descricao}"?`} />
+      </div>
     </li>
   );
 }

@@ -43,3 +43,25 @@ export function opcoesConta(contas: Conta[], { comLivre = false, incluirId }: { 
     .filter((c) => (c.ativa && (comLivre || c.tipo !== "livre")) || c.id === incluirId)
     .map((c) => ({ valor: c.id, rotulo: c.nome + (c.tipo === "livre" ? " (livre)" : "") + (c.ativa ? "" : " (inativa)") }));
 }
+
+/** C07 · situação da fatura */
+export const ROTULO_FATURA = {
+  sem_valor: "Sem valor",
+  paga: "Paga",
+  aberta: "Aberta",
+  vencida: "Vencida",
+  parcial: "Paga em parte",
+  fechada: "Fechada",
+} as const;
+
+/** C16 · situação de uma linha do orçamento */
+export const ROTULO_ORCAMENTO = {
+  pendente: "Pendente",
+  estourado: "Estourado",
+  no_limite: "No limite",
+  atencao: "Atenção",
+  ok: "Ok",
+  sem_planejamento: "Sem planejamento",
+  vazio: "—",
+  atingido: "Atingido",
+} as const;

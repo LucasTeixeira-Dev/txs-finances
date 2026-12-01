@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, type MouseEvent } from "react";
+import { useActionState, useId, useState } from "react";
 import { Botao, Campo, Dica, Mensagem, Selecao } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import type { Opcao } from "@/lib/cadastros";
@@ -109,24 +109,6 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
       <Botao type="submit" disabled={pendente} className="self-start">
         {pendente ? "Salvando…" : l ? "Salvar alterações" : "Registrar"}
       </Botao>
-    </form>
-  );
-}
-
-/** Excluir um lançamento (com confirmação). A auditoria guarda o que foi apagado. */
-export function ExcluirLancamento({ acao: acaoServidor, descricao }: {
-  /** excluirLancamento já ligada ao id (no servidor) */
-  acao: (estado: EstadoForm, formData: FormData) => Promise<EstadoForm>;
-  descricao: string;
-}) {
-  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
-  function confirmar(evento: MouseEvent<HTMLButtonElement>) {
-    if (!window.confirm(`Excluir o lançamento "${descricao}"?`)) evento.preventDefault();
-  }
-  return (
-    <form action={acao} className="flex flex-col gap-2">
-      <Botao type="submit" variante="secundario" disabled={pendente} onClick={confirmar} className="self-start">Excluir</Botao>
-      {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
     </form>
   );
 }

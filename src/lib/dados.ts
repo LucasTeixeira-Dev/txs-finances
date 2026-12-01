@@ -239,6 +239,153 @@ export async function getEntradasMes(casaId: string, competencia: string): Promi
   return ((data ?? []) as EntradaMes[]).sort((a, b) => a.data.localeCompare(b.data));
 }
 
+// ---------------------------------------------------------------- cartões, faturas e gastos (etapa 4)
+
+/** C07 · vw_faturas */
+export type Fatura = {
+  id: string; cartao_id: string; cartao: string; competencia: string; data_fechamento: string; data_vencimento: string;
+  valor_informado: Numero; previsto: Numero; pago: Numero; valor: Numero; diferenca_nao_lancada: Numero;
+  falta_pagar: Numero; pago_a_maior: Numero;
+  situacao: "sem_valor" | "paga" | "aberta" | "vencida" | "parcial" | "fechada";
+};
+
+/** C06 · vw_parcelas (com quem usou e a cor fixa dessa pessoa) */
+export type Parcela = {
+  id: string; compra_id: string; numero: number; num_parcelas: number; parcela_texto: string; valor: Numero;
+  valor_total: Numero; data_compra: string; descricao: string; categoria_id: string; categoria: string;
+  cartao_id: string; cartao: string; fatura_id: string; competencia: string; responsavel_id: string;
+  responsavel: string; cor_responsavel: string; parcelas_restantes_depois: number;
+};
+
+export type Compra = {
+  id: string; cartao_id: string; data_compra: string; descricao: string; categoria_id: string; valor_total: Numero;
+  num_parcelas: number; primeira_competencia: string; responsavel_id: string; recorrencia_id: string | null;
+};
+
+/** C12b · vw_cartao_pessoa */
+export type UsoPessoa = {
+  cartao_id: string; cartao: string; responsavel_id: string; nome: string; cor: string; valor: Numero; compras: number;
+};
+
+export async function getFaturasMes(casaId: string, competencia: string): Promise<Fatura[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vw_faturas")
+    .select("id, cartao_id, cartao, competencia, data_fechamento, data_vencimento, valor_informado, previsto, pago, valor, diferenca_nao_lancada, falta_pagar, pago_a_maior, situacao")
+    .eq("casa_id", casaId).eq("competencia", competencia).order("cartao");
+  if (error) throw new Error("Não foi possível carregar as faturas.");
+  return (data ?? []) as Fatura[];
+}
+
+export async function getParcelasMes(casaId: string, competencia: string): Promise<Parcela[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vw_parcelas")
+    .select("id, compra_id, numero, num_parcelas, parcela_texto, valor, valor_total, data_compra, descricao, categoria_id, categoria, cartao_id, cartao, fatura_id, competencia, responsavel_id, responsavel, cor_responsavel, parcelas_restantes_depois")
+    .eq("casa_id", casaId).eq("competencia", competencia)
+    .order("data_compra", { ascending: false });
+  if (error) throw new Error("Não foi possível carregar as compras do cartão.");
+  return (data ?? []) as Parcela[];
+}
+
+export async function getCompras(casaId: string, ids: string[]): Promise<Compra[]> {
+  if (ids.length === 0) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("compras_cartao")
+    .select("id, cartao_id, data_compra, descricao, categoria_id, valor_total, num_parcelas, primeira_competencia, responsavel_id, recorrencia_id")
+    .eq("casa_id", casaId).in("id", ids);
+  if (error) throw new Error("Não foi possível carregar as compras.");
+  return (data ?? []) as Compra[];
+}
+
+export async function getUsoPorPessoa(casaId: string, competencia: string): Promise<UsoPessoa[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vw_cartao_pessoa")
+    .select("cartao_id, cartao, responsavel_id, nome, cor, valor, compras")
+    .eq("casa_id", casaId).eq("competencia", competencia).order("cartao").order("nome");
+  if (error) throw new Error("Não foi possível carregar o uso dos cartões.");
+  return (data ?? []) as UsoPessoa[];
+}
+
+/** C22 · fn_gastos_mes */
+export type GastoCategoria = {
+  categoria_id: string; categoria: string; essencial: boolean; planejado: Numero; pago_conta: Numero;
+  cartao: Numero; total: Numero; diferenca: Numero; pct: Numero; situacao: SituacaoOrcamento;
+};
+
+/** C22 · fn_gastos_itens (o detalhe de cada categoria) */
+export type GastoItem = {
+  categoria_id: string; origem: "conta" | "cartao"; data: string; descricao: string; cartao: string | null;
+  parcela: string | null; quem_usou: string | null; cor: string | null; valor: Numero;
+};
+
+export type SituacaoOrcamento =
+  | "pendente" | "estourado" | "no_limite" | "atencao" | "ok" | "sem_planejamento" | "vazio" | "atingido";
+
+/** C16 · fn_orcamento_mes */
+export type LinhaOrcamento = {
+  bloco: "receitas" | "consumo" | "dividas" | "metas" | "livre"; ref_id: string; nome: string; essencial: boolean | null;
+  planejado_informado: Numero; planejado_padrao: Numero; planejado: Numero; realizado: Numero;
+  diferenca: Numero; pct: Numero; situacao: SituacaoOrcamento;
+};
+
+export async function getGastosMes(casaId: string, competencia: string): Promise<GastoCategoria[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_gastos_mes", { p_casa: casaId, p_mes: competencia });
+  if (error) throw new Error("Não foi possível carregar os gastos do mês.");
+  return (data ?? []) as GastoCategoria[];
+}
+
+export async function getGastosItens(casaId: string, competencia: string): Promise<GastoItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_gastos_itens", { p_casa: casaId, p_mes: competencia });
+  if (error) throw new Error("Não foi possível carregar o detalhe dos gastos.");
+  return ((data ?? []) as GastoItem[]).sort((a, b) => a.data.localeCompare(b.data));
+}
+
+export async function getOrcamentoMes(casaId: string, competencia: string): Promise<LinhaOrcamento[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_orcamento_mes", { p_casa: casaId, p_mes: competencia });
+  if (error) throw new Error("Não foi possível carregar o orçamento.");
+  return (data ?? []) as LinhaOrcamento[];
+}
+
+// ---------------------------------------------------------------- dívidas e metas (etapa 5)
+
+/** C09 · vw_saldo_dividas */
+export type SaldoDivida = {
+  id: string; credor: string; tipo_credor: "pessoa" | "governo" | "banco" | "empresa" | "outro"; descricao: string | null;
+  valor_original: Numero; taxa_juros_mensal: Numero; parcela_combinada: Numero; prioridade: number | null;
+  acrescimos: Numero; total_pago: Numero; saldo: Numero; quitada: boolean; pct_quitado: Numero;
+  juros_mes_estimado: Numero; meses_sem_juros: number | null; meses_com_juros: number | null;
+  alerta_parcela_nao_cobre_juros: boolean | null;
+};
+
+/** C10 · vw_saldo_metas */
+export type SaldoMeta = {
+  id: string; nome: string; reserva_emergencia: boolean; valor_alvo: Numero; data_alvo: string | null; saldo: Numero;
+  falta: Numero; pct: Numero; meses_restantes: number | null; aporte_mensal_necessario: Numero;
+  media_aporte_3m: Numero; previsao_conclusao: string | null;
+};
+
+export async function getSaldoDividas(casaId: string): Promise<SaldoDivida[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vw_saldo_dividas")
+    .select("id, credor, tipo_credor, descricao, valor_original, taxa_juros_mensal, parcela_combinada, prioridade, acrescimos, total_pago, saldo, quitada, pct_quitado, juros_mes_estimado, meses_sem_juros, meses_com_juros, alerta_parcela_nao_cobre_juros")
+    .eq("casa_id", casaId)
+    .order("quitada").order("prioridade", { nullsFirst: false }).order("credor");
+  if (error) throw new Error("Não foi possível carregar as dívidas.");
+  return (data ?? []) as SaldoDivida[];
+}
+
+export async function getSaldoMetas(casaId: string): Promise<SaldoMeta[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("vw_saldo_metas")
+    .select("id, nome, reserva_emergencia, valor_alvo, data_alvo, saldo, falta, pct, meses_restantes, aporte_mensal_necessario, media_aporte_3m, previsao_conclusao")
+    .eq("casa_id", casaId)
+    .order("reserva_emergencia", { ascending: false }).order("nome");
+  if (error) throw new Error("Não foi possível carregar as metas.");
+  return (data ?? []) as SaldoMeta[];
+}
+
 async function rpcUmaLinha<T>(funcao: string, args: Record<string, unknown>): Promise<T | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(funcao, args);
