@@ -69,7 +69,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       {faltam.length > 0 && (
         <Card titulo={`Primeiros passos · ${passos.length - faltam.length} de ${passos.length}`}>
           <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
-            Tudo é cadastrado por vocês. Pule o que não se aplica e volte quando quiser.
+            Tudo é cadastrado por vocês. Pule o que não se aplica e volte quando quiser.{" "}
+            <Link href="/como-usar" className="text-emerald-700 underline dark:text-emerald-400">Ver o passo a passo completo →</Link>
           </p>
           <ul className="grid gap-2 text-sm sm:grid-cols-2">
             {passos.map((p) => (

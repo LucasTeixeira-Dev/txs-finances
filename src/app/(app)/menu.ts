@@ -11,4 +11,5 @@ export const ABAS = [
   { href: "/metas", rotulo: "Metas" },
   { href: "/exportar", rotulo: "Exportar" },
   { href: "/configuracoes", rotulo: "Configurações" },
+  { href: "/como-usar", rotulo: "Como usar" },
 ] as const;

@@ -1,0 +1,258 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Card, Expansivel } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Como usar" };
+
+/**
+ * Passo a passo de uso da plataforma. Página só de texto: não lê sessão nem dados.
+ * Os exemplos usam nomes fictícios (Ana e Leo).
+ */
+export default function PaginaComoUsar() {
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold">Como usar a plataforma</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Um roteiro para tirar o máximo da TxS Finances: primeiro a configuração (uma vez só), depois a rotina do mês.
+        </p>
+      </div>
+
+      <nav aria-label="Seções desta página" className="flex flex-wrap gap-2 text-sm">
+        {SECOES.map((s, i) => (
+          <a key={s.id} href={`#${s.id}`}
+            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">
+            {i + 1}. {s.titulo}
+          </a>
+        ))}
+      </nav>
+
+      <Secao n={1}>
+        <ul className="flex flex-col gap-2">
+          <Item><strong>Pote único:</strong> a renda dos dois entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Os dois veem exatamente os mesmos números.</Item>
+          <Item><strong>Nada é criado sozinho:</strong> categorias, contas e orçamentos são cadastrados por vocês. A plataforma só gera o que vem de algo que vocês lançaram (por exemplo, as parcelas de uma compra).</Item>
+          <Item><strong>Nada contado em dobro:</strong> a compra no cartão é o gasto; pagar a fatura é só o dinheiro saindo da conta. Transferir entre contas de vocês não é receita nem despesa.</Item>
+          <Item><strong>Tudo se recalcula na hora,</strong> como numa planilha. Se a Ana lança algo no celular, a tela do Leo se atualiza sozinha.</Item>
+          <Item><strong>O seletor de mês</strong> (◀ mês ▶) no topo das telas muda tudo para aquele mês. Gastos no cartão contam no mês em que a fatura <em>vence</em>.</Item>
+          <Item><strong>A cor de cada pessoa</strong> é fixa e aparece só nas compras de cartão, para saber quem usou. A situação (paga, atrasada, estourado…) sempre aparece escrita, nunca só pela cor.</Item>
+        </ul>
+      </Secao>
+
+      <Secao n={2}>
+        <p className="mb-3">Faça nesta ordem. Cada passo pode ser pulado e retomado depois; o Painel mostra o que ainda falta.</p>
+        <Passos>
+          <Passo titulo="Membros" href="/configuracoes">
+            Quem criou a casa adiciona a outra pessoa pelo e-mail. Antes, ela precisa <strong>criar a própria conta</strong> no
+            login e, na tela de boas-vindas, <strong>não criar outra casa</strong>: só esperar ser adicionada e recarregar a página.
+          </Passo>
+          <Passo titulo="Contas" href="/configuracoes/contas">
+            Cadastre cada conta com o <strong>saldo de hoje</strong> e a data desse saldo: corrente, poupança, carteira e
+            investimento. Se cada um tem um &ldquo;dinheiro livre&rdquo; pessoal, crie uma conta <strong>Livre</strong> com o titular:
+            o casal vê só quanto foi transferido para ela, não os gastos lá dentro.
+          </Passo>
+          <Passo titulo="Cartões" href="/configuracoes/cartoes">
+            Nome, titular, limite, <strong>dia de fechamento</strong> e <strong>dia de vencimento</strong>, conferidos no app do
+            banco. São esses dias que decidem em qual fatura cada compra cai.
+          </Passo>
+          <Passo titulo="Categorias" href="/configuracoes/categorias">
+            Crie as de despesa (Moradia, Supermercado, Lazer…) e as de receita (Salário, Vendas…). Marque como
+            <strong> essencial</strong> o que não dá para cortar: isso alimenta os indicadores e o cálculo da reserva. Use
+            subcategoria só quando ajudar (ex.: Moradia › Condomínio).
+          </Passo>
+        </Passos>
+      </Secao>
+
+      <Secao n={3}>
+        <Passos>
+          <Passo titulo="Entrada mensal" href="/entrada-mensal">
+            Cadastre cada salário como renda <strong>fixa</strong>: ele aparece todo mês e você confirma com
+            <strong> Receber</strong> quando cair (dá para ajustar o valor). Renda <strong>variável</strong> (vendas, comissões)
+            e <strong>avulsa</strong> (um freela) são lançadas na hora em que entram, porque não se repetem.
+          </Passo>
+          <Passo titulo="Contas fixas" href="/contas">
+            O que tem valor certo todo mês: aluguel, internet, streaming. Elas aparecem já com o valor, e o botão
+            <strong> Pagar</strong> registra o pagamento. Se o valor mudar, use <strong>Novo valor a partir de…</strong>: os
+            meses anteriores ficam como estavam.
+          </Passo>
+          <Passo titulo="Contas mensais" href="/contas/mensais">
+            O que vem todo mês com valor diferente: luz, água, gás. Aparecem como lembrete, sem valor, mostrando o último
+            pago como referência. O valor é digitado ao <strong>Pagar</strong>.
+          </Passo>
+          <Passo titulo="Dívidas e metas" href="/dividas">
+            Cadastre as <Link href="/dividas" className={LINK}>dívidas</Link> com saldo, juros e parcela combinada, e as
+            <Link href="/metas" className={LINK}> metas</Link> com valor-alvo e data. Marque uma meta como
+            <strong> reserva de emergência</strong>.
+          </Passo>
+        </Passos>
+        <Dica>
+          Conta paga no cartão (ex.: streaming)? Escolha &ldquo;Cartão&rdquo; como forma de pagamento: o <strong>Pagar</strong>{" "}
+          lança uma compra 1× na fatura, com quem usa.
+        </Dica>
+      </Secao>
+
+      <Secao n={4}>
+        <Passos>
+          <Passo titulo="Compras no cartão" href="/cartoes">
+            Lance cada compra com cartão, categoria, número de parcelas e <strong>quem usou</strong>. A plataforma divide em
+            parcelas e coloca cada uma na fatura certa. Estorno ou crédito: marque &ldquo;É estorno&rdquo; e ele abate a fatura.
+          </Passo>
+          <Passo titulo="Lançamentos" href="/lancamentos">
+            Tudo que mexe no dinheiro e não é compra de cartão nem conta recorrente: um Pix no mercado, um boleto avulso, uma
+            transferência entre contas ou para o dinheiro livre de cada um.
+          </Passo>
+          <Passo titulo="Fatura" href="/cartoes">
+            Quando a fatura fechar, informe o <strong>Valor do banco</strong>. Se for maior que o que vocês lançaram, a diferença
+            mostra que falta lançar alguma compra. Depois, use <strong>Pagar fatura</strong> (pode pagar em partes).
+          </Passo>
+        </Passos>
+        <Dica>Lance no mesmo dia, de preferência pelo celular: leva 3 toques e evita esquecer.</Dica>
+      </Secao>
+
+      <Secao n={5}>
+        <Passos>
+          <Passo titulo="Orçamento" href="/orcamento">
+            Defina quanto planejam gastar em cada categoria, quanto vai para dívidas, metas e o dinheiro livre de cada um. No
+            mês seguinte, use <strong>Copiar planejado</strong> do mês anterior e só ajuste o que mudou (nunca sobrescreve o que
+            já foi digitado).
+          </Passo>
+          <Passo titulo="Gastos mensais" href="/gastos-mensais">
+            O retrato do mês, como na planilha: por categoria, o planejado, o que saiu pela conta, o que foi no cartão e a
+            situação. Abra <strong>Ver itens</strong> para ver cada gasto. O &ldquo;Pago&rdquo; nunca é digitado: vem dos lançamentos.
+          </Passo>
+        </Passos>
+        <p className="mt-3">Situações do orçamento: <strong>ok</strong> (abaixo de 80%), <strong>atenção</strong> (80 a 99%),
+          <strong> no limite</strong> (100%), <strong>estourado</strong> (passou) e <strong>sem planejamento</strong> (gastou sem ter
+          planejado).</p>
+      </Secao>
+
+      <Secao n={6}>
+        <ul className="flex flex-col gap-2">
+          <Item><strong>Dívidas:</strong> registre cada pagamento pelo botão <strong>Pagar</strong>. Juros, acréscimos e descontos
+            negociados entram em &ldquo;Juros, acréscimo ou desconto&rdquo;. Se aparecer o alerta <strong>parcela não cobre os
+            juros</strong>, a dívida nunca acaba com essa parcela: priorize renegociar ou aumentar o valor.</Item>
+          <Item><strong>Metas:</strong> use <strong>Guardar</strong> ao separar dinheiro e <strong>Resgatar</strong> ao usar. A tela
+            mostra quanto guardar por mês para chegar no alvo na data.</Item>
+          <Item><strong>Reserva de emergência:</strong> o Painel mostra quantos meses de gastos essenciais ela cobre. Um bom
+            objetivo é de 3 a 6 meses.</Item>
+        </ul>
+      </Secao>
+
+      <Secao n={7}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Rotina quando="Todo dia (ou quando gastar)">Lançar compras de cartão e Pix.</Rotina>
+          <Rotina quando="Toda semana · 10 minutos">
+            Abrir o Painel juntos: o que vence, a sobra do mês e o limite dos cartões.
+          </Rotina>
+          <Rotina quando="Quando a fatura fechar">
+            Informar o valor do banco, lançar o que faltou e pagar a fatura.
+          </Rotina>
+          <Rotina quando="Virada do mês">
+            Receber os salários, copiar o orçamento, pagar contas fixas e mensais, guardar nas metas.
+          </Rotina>
+          <Rotina quando="Fim do mês">
+            Olhar Gastos mensais e a sobra, conversar sobre o que estourou e <Link href="/exportar" className={LINK}>exportar</Link>{" "}
+            o mês (pdf ou xlsx) para guardar.
+          </Rotina>
+        </div>
+      </Secao>
+
+      <Secao n={8}>
+        <div className="flex flex-col gap-2">
+          <Pergunta texto="Por que não consigo excluir uma conta, cartão ou categoria?">
+            Porque ela já está em uso em algum lançamento. Use <strong>Desativar</strong>: ela some das opções, mas o histórico
+            continua certo. Dá para <strong>Reativar</strong> depois.
+          </Pergunta>
+          <Pergunta texto="Uma compra caiu na fatura errada.">
+            Ao editar a compra, ajuste &ldquo;Fatura da 1ª parcela (mês do vencimento)&rdquo;. Isso acontece quando o banco fecha a
+            fatura num dia diferente do cadastrado.
+          </Pergunta>
+          <Pergunta texto="Qual a diferença entre a sobra do mês e o saldo da conta?">
+            A sobra é o resultado do mês (o que entrou menos o que foi gasto, contando o cartão no mês da fatura). O saldo é o
+            dinheiro que está na conta hoje. Eles diferem por faturas ainda não pagas e por gastos de outros meses.
+          </Pergunta>
+          <Pergunta texto="A conta aparece como atrasada, mas já paguei.">
+            Registre o pagamento com o botão <strong>Pagar</strong> na tela de Contas. A plataforma só sabe que foi pago quando
+            há um lançamento ligado à conta naquele mês, e impede pagar duas vezes.
+          </Pergunta>
+          <Pergunta texto="Posso mudar a minha cor?">
+            Não. A cor de cada pessoa é fixa, para que o histórico das compras continue fazendo sentido.
+          </Pergunta>
+        </div>
+      </Secao>
+    </div>
+  );
+}
+
+const SECOES = [
+  { id: "como-pensa", titulo: "Como a plataforma pensa" },
+  { id: "configuracao", titulo: "Configuração inicial" },
+  { id: "recorrentes", titulo: "O que se repete" },
+  { id: "dia-a-dia", titulo: "No dia a dia" },
+  { id: "planejar", titulo: "Planejar o mês" },
+  { id: "dividas-metas", titulo: "Dívidas e metas" },
+  { id: "rotina", titulo: "Rotina recomendada" },
+  { id: "perguntas", titulo: "Perguntas rápidas" },
+] as const;
+
+const LINK = "text-emerald-700 underline dark:text-emerald-400";
+
+function Secao({ n, children }: { n: number; children: ReactNode }) {
+  const s = SECOES[n - 1];
+  return (
+    <section id={s.id} className="scroll-mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm leading-relaxed text-zinc-700 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+      <h2 className="mb-3 text-base font-semibold text-zinc-900 dark:text-zinc-100">{n}. {s.titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Item({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex gap-2">
+      <span aria-hidden className="text-emerald-700 dark:text-emerald-400">•</span>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+function Passos({ children }: { children: ReactNode }) {
+  return <ol className="flex flex-col gap-3">{children}</ol>;
+}
+
+function Passo({ titulo, href, children }: { titulo: string; href: string; children: ReactNode }) {
+  return (
+    <li className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+      <p className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <strong className="text-zinc-900 dark:text-zinc-100">{titulo}</strong>
+        <Link href={href} className={`text-xs ${LINK}`}>Abrir {titulo.toLowerCase()} →</Link>
+      </p>
+      <p>{children}</p>
+    </li>
+  );
+}
+
+function Dica({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-3 rounded-lg bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+      <strong>Dica:</strong> {children}
+    </p>
+  );
+}
+
+function Rotina({ quando, children }: { quando: string; children: ReactNode }) {
+  return (
+    <Card>
+      <p className="mb-1 font-semibold text-zinc-900 dark:text-zinc-100">{quando}</p>
+      <p>{children}</p>
+    </Card>
+  );
+}
+
+function Pergunta({ texto, children }: { texto: string; children: ReactNode }) {
+  return (
+    <Expansivel rotulo={texto}>
+      <p>{children}</p>
+    </Expansivel>
+  );
+}
