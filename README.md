@@ -33,13 +33,14 @@ A especificação completa, com cada fórmula, exemplo e caso de borda, está em
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS, Realtime) · Zod · Vitest.
+Next.js 16 (App Router, Server Actions, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, RLS, Realtime) · Zod · Vitest · ExcelJS e React-PDF (exportação).
 
 ```
 Navegador / celular
       │
  Next.js ── Server Components + Server Actions (Zod) ── proxy.ts (sessão)
       │      @supabase/ssr: sessão em cookie, chave publishable
+      │      Route Handler /exportar/arquivo → xlsx (ExcelJS) ou pdf (React-PDF), gerado na hora
       ▼
  Supabase ── Auth ── PostgreSQL (RLS, triggers, views e funções fn_* de cálculo) ── Realtime
 ```
@@ -73,24 +74,32 @@ Primeiro acesso:
 ## Testes
 
 ```bash
-npm test                     # testes unitários (formatação, datas, fuso de São Paulo)
+npm test                     # testes unitários (formatação, datas, fuso de São Paulo, arquivos xlsx/pdf)
 npm run typecheck            # TypeScript
 npm run lint
 PGURL=postgresql://postgres@localhost:5432/postgres npm run test:db   # cálculos no PostgreSQL (precisa de psql)
 ```
 
-O `test:db` cria um banco temporário, aplica as migrations e confere cada cálculo contra o valor esperado (ex.: parcela 33,33 + 33,33 + 33,34; dívida com juros quitada em 6 meses; um usuário de fora não vê nada).
+O `test:db` cria um banco temporário, aplica as migrations e confere cada cálculo contra o valor esperado (ex.: parcela 33,33 + 33,33 + 33,34; dívida com juros quitada em 6 meses; um usuário de fora não vê nada). As regras que **bloqueiam** algo usam `bloqueia()`, que falha o teste se o bloqueio não acontecer.
+
+Sem `psql` instalado, dá para usar um PostgreSQL temporário no Docker:
+
+```bash
+docker run -d --rm --name txs-test-db -e POSTGRES_HOST_AUTH_METHOD=trust -v "$PWD/supabase:/w/supabase:ro" postgres:17
+docker exec -w /w txs-test-db bash supabase/tests/rodar-local.sh
+docker stop txs-test-db
+```
 
 ## Roadmap
 
 - [x] Requisitos, modelo de dados e especificação dos cálculos
 - [x] Banco com RLS, cálculos e testes (aplicado no Supabase e conferido contra o banco de testes)
 - [x] Login, cadastro da casa e membros com cor fixa, menu e Painel
-- [ ] Cadastros: contas, cartões, categorias
-- [ ] Lançamentos, Contas (fixas e mensais) e Entrada mensal
-- [ ] Cartões e faturas, Gastos mensais
-- [ ] Orçamento, Dívidas e Metas
-- [ ] Exportar (xlsx e pdf)
+- [x] Cadastros: contas, cartões, categorias
+- [x] Lançamentos, Contas (fixas e mensais) e Entrada mensal
+- [x] Cartões e faturas, Gastos mensais
+- [x] Orçamento, Dívidas e Metas
+- [x] Exportar (xlsx e pdf)
 - [ ] Fase 2: importação de extratos (OFX/CSV) e Radar Financeiro
 - [ ] Fase 3: agente de IA consultando os dados reais (somente leitura)
 - [ ] Fase 4: Open Finance e investimentos
