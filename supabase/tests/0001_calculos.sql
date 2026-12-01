@@ -380,3 +380,53 @@ select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333
 select ok('intruso: copiar não vê o orçamento da casa', fn_copiar_orcamento(:'casa', '2027-02-01'), 0);
 select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
 select ok('fev continua vazio depois da tentativa do intruso', (select count(*) from orcamento_itens where competencia = '2027-02-01'), 0::bigint);
+
+\echo '=== Perfis e carteiras: migration perfis_e_carteiras'
+-- nome do cadastro vira o nome do perfil (o Supabase grava em raw_user_meta_data)
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('44444444-4444-4444-4444-444444444444', 'caio@exemplo.com', '{"nome": "  Caio Lima  "}'),
+ ('55555555-5555-5555-5555-555555555555', 'duda@exemplo.com', '{}');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false) \g /dev/null
+select ok('perfil nasce com o nome do cadastro', (select nome from perfis where id = '44444444-4444-4444-4444-444444444444'), 'Caio Lima'::text);
+select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false) \g /dev/null
+select ok('sem nome no cadastro: começo do e-mail', (select nome from perfis where id = '55555555-5555-5555-5555-555555555555'), 'duda'::text);
+select bloqueia('nome do perfil vazio', $$update perfis set nome = '   ' where id = '55555555-5555-5555-5555-555555555555'$$);
+select ok('fn_definir_papel: anon não executa', has_function_privilege('anon', 'fn_definir_papel(uuid, uuid, papel_membro)', 'execute'), false);
+
+-- papéis: só admin muda; a carteira nunca fica sem admin
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select bloqueia('membro se promove a admin', format('select fn_definir_papel(%L, %L, %L)', :'casa', :'B', 'admin'));
+select bloqueia('membro rebaixa o admin', format('select fn_definir_papel(%L, %L, %L)', :'casa', :'L', 'membro'));
+delete from membros where casa_id = :'casa' and usuario_id = :'L';  -- RLS: só admin remove (0 linhas, sem erro)
+select ok('membro não remove o admin', (select count(*) from membros where casa_id = :'casa' and usuario_id = :'L'), 1::bigint);
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select bloqueia('intruso muda papel', format('select fn_definir_papel(%L, %L, %L)', :'casa', '33333333-3333-3333-3333-333333333333', 'admin'));
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select bloqueia('único admin se rebaixa', format('select fn_definir_papel(%L, %L, %L)', :'casa', :'L', 'membro'));
+select bloqueia('único admin sai da carteira', format('delete from membros where casa_id = %L and usuario_id = %L', :'casa', :'L'));
+select bloqueia('papel de quem não é da carteira', format('select fn_definir_papel(%L, %L, %L)', :'casa', '44444444-4444-4444-4444-444444444444', 'admin'));
+select fn_definir_papel(:'casa', :'B', 'admin') \g /dev/null
+select ok('admin promove a Ana', (select papel::text from membros where casa_id = :'casa' and usuario_id = :'B'), 'admin'::text);
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select fn_definir_papel(:'casa', :'L', 'membro') \g /dev/null
+select ok('com 2 admins, um rebaixa o outro', (select papel::text from membros where casa_id = :'casa' and usuario_id = :'L'), 'membro'::text);
+select bloqueia('Ana agora é a única admin e não se rebaixa', format('select fn_definir_papel(%L, %L, %L)', :'casa', :'B', 'membro'));
+select fn_definir_papel(:'casa', :'L', 'admin') \g /dev/null
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select fn_definir_papel(:'casa', :'B', 'membro') \g /dev/null
+select ok('papéis voltam ao original', (select string_agg(papel::text, ',' order by papel::text) from membros where casa_id = :'casa'), 'admin,membro'::text);
+select bloqueia('cor continua fixa', format('update membros set cor = %L where casa_id = %L and usuario_id = %L', '#7C3AED', :'casa', :'L'));
+
+-- várias carteiras: cada uma é um pote separado
+select fn_criar_casa('Empresa do Leo', '#15803D') as casa2 \gset
+select ok('Leo participa de 2 carteiras', (select count(*) from membros where usuario_id = :'L'), 2::bigint);
+insert into contas (casa_id, nome, tipo, saldo_inicial, data_saldo_inicial) values (:'casa2', 'PJ', 'corrente', 5000, '2026-11-30');
+select ok('a conta da empresa não entra na casa', (select count(*) from contas where casa_id = :'casa' and nome = 'PJ'), 0::bigint);
+select ok('o resumo da casa não muda com a empresa', (select renda from fn_resumo_mes(:'casa', '2026-12-01')), 16000.00::numeric);
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select ok('Ana não vê a carteira da empresa', (select count(*) from casas where id = :'casa2'), 0::bigint);
+select ok('Ana não vê as contas da empresa', (select count(*) from contas where casa_id = :'casa2'), 0::bigint);
+select bloqueia('Ana não adiciona membros na empresa', format('select fn_adicionar_membro(%L, %L, %L)', :'casa2', 'ana@exemplo.com', '#DB2777'));
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
