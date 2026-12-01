@@ -131,9 +131,11 @@ type PropsPagamento = {
   /** "Nubank · quem usa: Leo" (pagamento no cartão) */
   cartao?: string;
   dica?: string;
+  /** texto do botão (padrão: Confirmar pagamento/recebimento) */
+  botao?: string;
 };
 
-export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica }: PropsPagamento) {
+export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica, botao }: PropsPagamento) {
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
   const p = useId();
   const v = estado?.valores;
@@ -159,7 +161,7 @@ export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao
       {dica && <Dica>{dica}</Dica>}
       <Retorno estado={estado} />
       <Botao type="submit" disabled={pendente} className="self-start">
-        {pendente ? "Registrando…" : receita ? "Confirmar recebimento" : "Confirmar pagamento"}
+        {pendente ? "Registrando…" : botao ?? (receita ? "Confirmar recebimento" : "Confirmar pagamento")}
       </Botao>
     </form>
   );

@@ -65,3 +65,19 @@ export const ROTULO_ORCAMENTO = {
   vazio: "—",
   atingido: "Atingido",
 } as const;
+
+export const TIPOS_CREDOR = [
+  { valor: "pessoa", rotulo: "Pessoa" },
+  { valor: "banco", rotulo: "Banco" },
+  { valor: "governo", rotulo: "Governo (impostos)" },
+  { valor: "empresa", rotulo: "Empresa / loja" },
+  { valor: "outro", rotulo: "Outro" },
+] as const;
+
+export const ROTULO_HISTORICO_DIVIDA = {
+  juros: "Juros",
+  acrescimo: "Acréscimo",
+  desconto: "Desconto",
+  pagamento_anterior: "Pago antes da plataforma",
+  pagamento: "Pagamento",
+} as const;

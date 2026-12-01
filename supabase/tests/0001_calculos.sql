@@ -362,3 +362,21 @@ select bloqueia('mover início da Água para depois do mês pago', format('updat
 update recorrencias set fim_mes = '2026-11-01' where id = :'f_agua';
 select ok('remover Água em nov (último mês pago) é permitido', (select count(*) from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Água'), 0::bigint);
 select bloqueia('reajustar depois de removida', format('select fn_reajustar_recorrencia(%L, %L, 2000)', :'f_alug', '2027-02-01'));
+
+\echo '=== Orçamento (etapa 5): migration 20261201194637_orcamento'
+-- dez tem planejado digitado; jan começa vazio e recebe a cópia
+select ok('jan sem orçamento digitado', (select count(*) from orcamento_itens where competencia = '2027-01-01'), 0::bigint);
+select (select count(*) from orcamento_itens where competencia = '2026-12-01') as qtd_dez \gset
+select ok('copiar dez → jan copia todos os itens', fn_copiar_orcamento(:'casa', '2027-01-01'), :qtd_dez::int);
+select ok('Supermercado copiado com o mesmo valor', (select valor_planejado from orcamento_itens
+  where competencia = '2027-01-01' and alvo = 'categoria' and categoria_id = :'c_sup'), 800.00::numeric);
+-- nunca sobrescreve o que já foi planejado no mês
+update orcamento_itens set valor_planejado = 950 where competencia = '2027-01-01' and alvo = 'categoria' and categoria_id = :'c_sup';
+select ok('copiar de novo não copia nada', fn_copiar_orcamento(:'casa', '2027-01-15'), 0);
+select ok('valor ajustado em jan fica intacto', (select valor_planejado from orcamento_itens
+  where competencia = '2027-01-01' and alvo = 'categoria' and categoria_id = :'c_sup'), 950.00::numeric);
+select ok('mês anterior sem orçamento copia 0', fn_copiar_orcamento(:'casa', '2026-10-01'), 0);
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso: copiar não vê o orçamento da casa', fn_copiar_orcamento(:'casa', '2027-02-01'), 0);
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select ok('fev continua vazio depois da tentativa do intruso', (select count(*) from orcamento_itens where competencia = '2027-02-01'), 0::bigint);

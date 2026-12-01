@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { FormularioValor } from "@/components/formularios";
+import { EditarPlanejado } from "@/components/planejado";
 import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
-import { definirPlanejado } from "@/lib/acoes-orcamento";
 import { ROTULO_FATURA, ROTULO_ORCAMENTO } from "@/lib/cadastros";
 import {
   getCasa, getFaturasMes, getGastosItens, getGastosMes, getOrcamentoMes, getResumoMes, getSaldoDividas, getSaldoMetas,
   type GastoItem, type LinhaOrcamento, type SituacaoOrcamento,
 } from "@/lib/dados";
-import { brl, competenciaDe, dataBR, num, pct, valorParaCampo } from "@/lib/format";
+import { brl, competenciaDe, dataBR, num, pct } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 
 export const metadata: Metadata = { title: "Gastos mensais" };
@@ -71,7 +70,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-men
                     ["Total", brl(g.total)], ["Diferença", brl(g.diferenca)],
                   ]}
                   detalhe={<Itens itens={itens.filter((i) => i.categoria_id === g.categoria_id)} />}
-                  planejado={o && <EditarPlanejado o={o} alvo="categoria" competencia={competencia} />}
+                  planejado={o && <EditarPlanejado o={o} competencia={competencia} />}
                 />
               );
             })}
@@ -101,7 +100,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-men
             {doBloco("dividas").map((o) => (
               <LinhaBloco key={o.ref_id} nome={o.nome} situacao={o.situacao}
                 valores={[["Planejado", brl(o.planejado)], ["Pago no mês", brl(o.realizado)], ["Saldo", brl(saldoDivida.get(o.ref_id))]]}
-                planejado={<EditarPlanejado o={o} alvo="divida" competencia={competencia} />} />
+                planejado={<EditarPlanejado o={o} competencia={competencia} />} />
             ))}
           </ul>
         )}
@@ -113,7 +112,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-men
             {doBloco("metas").map((o) => (
               <LinhaBloco key={o.ref_id} nome={o.nome} situacao={o.situacao}
                 valores={[["Planejado", brl(o.planejado)], ["Depositado", brl(o.realizado)], ["Saldo acumulado", brl(saldoMeta.get(o.ref_id))]]}
-                planejado={<EditarPlanejado o={o} alvo="meta" competencia={competencia} />} />
+                planejado={<EditarPlanejado o={o} competencia={competencia} />} />
             ))}
           </ul>
         )}
@@ -125,7 +124,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-men
             {doBloco("livre").map((o) => (
               <LinhaBloco key={o.ref_id} nome={o.nome} situacao={o.situacao} percentual={o.pct}
                 valores={[["Planejado", brl(o.planejado)], ["Transferido", brl(o.realizado)]]}
-                planejado={<EditarPlanejado o={o} alvo="livre" competencia={competencia} />} />
+                planejado={<EditarPlanejado o={o} competencia={competencia} />} />
             ))}
           </ul>
         )}
@@ -212,21 +211,5 @@ function Itens({ itens }: { itens: GastoItem[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function EditarPlanejado({ o, alvo, competencia }: { o: LinhaOrcamento; alvo: "categoria" | "divida" | "meta" | "livre"; competencia: string }) {
-  const padrao = num(o.planejado_padrao);
-  return (
-    <Expansivel rotulo="Planejado">
-      <FormularioValor
-        acao={definirPlanejado.bind(null, alvo, o.ref_id, competencia)}
-        rotulo="Planejado deste mês (R$)"
-        valorAtual={valorParaCampo(o.planejado_informado)}
-        dica={padrao !== null
-          ? `Vazio = usa o padrão (${brl(padrao)}${alvo === "categoria" ? ", soma das contas fixas" : alvo === "divida" ? ", parcela combinada" : ""}).`
-          : "Vazio = sem planejamento."}
-      />
-    </Expansivel>
   );
 }

@@ -47,3 +47,46 @@ export function BotaoExcluir({ acao: acaoServidor, confirmacao, rotulo = "Exclui
     </form>
   );
 }
+
+export type GrupoOpcoes = { rotulo: string; opcoes: { valor: string; rotulo: string }[] };
+
+/** Escolher um item (com grupos) e informar um valor. Ex.: planejar um item que ainda não está no orçamento. */
+export function FormularioItemValor({ acao: acaoServidor, grupos, rotuloItem, rotuloValor, botao = "Salvar" }: {
+  acao: Acao; grupos: GrupoOpcoes[]; rotuloItem: string; rotuloValor: string; botao?: string;
+}) {
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
+  const p = useId();
+  const v = estado?.valores;
+  return (
+    <form action={acao} className="flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label htmlFor={`${p}-item`} className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">{rotuloItem}</span>
+          <select id={`${p}-item`} name="item" required defaultValue={v?.item ?? ""}
+            className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+            <option value="" disabled>Escolha</option>
+            {grupos.filter((g) => g.opcoes.length > 0).map((g) => (
+              <optgroup key={g.rotulo} label={g.rotulo}>
+                {g.opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <Campo rotulo={rotuloValor} id={`${p}-valor`} name="valor" required inputMode="decimal" placeholder="0,00" defaultValue={v?.valor ?? ""} />
+      </div>
+      <Retorno estado={estado} />
+      <Botao type="submit" disabled={pendente} className="self-start">{pendente ? "Salvando…" : botao}</Botao>
+    </form>
+  );
+}
+
+/** Um botão que dispara uma ação e mostra o resultado (ex.: "Copiar do mês anterior"). */
+export function BotaoAcao({ acao: acaoServidor, rotulo, variante = "secundario" }: { acao: Acao; rotulo: string; variante?: "primario" | "secundario" }) {
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
+  return (
+    <form action={acao} className="flex flex-col gap-2">
+      <Botao type="submit" variante={variante} disabled={pendente} className="self-start">{pendente ? "Aguarde…" : rotulo}</Botao>
+      <Retorno estado={estado} />
+    </form>
+  );
+}

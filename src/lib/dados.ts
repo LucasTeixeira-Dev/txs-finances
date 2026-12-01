@@ -386,6 +386,59 @@ export async function getSaldoMetas(casaId: string): Promise<SaldoMeta[]> {
   return (data ?? []) as SaldoMeta[];
 }
 
+/** Cadastro das dívidas (para editar). */
+export type Divida = {
+  id: string; credor: string; tipo_credor: SaldoDivida["tipo_credor"]; descricao: string | null; valor_original: Numero;
+  data_inicio: string; taxa_juros_mensal: Numero; parcela_combinada: Numero; dia_vencimento: number | null; prioridade: number | null;
+};
+
+/** Cadastro das metas (para editar). */
+export type Meta = {
+  id: string; nome: string; valor_alvo: Numero; data_alvo: string | null; conta_id: string | null; saldo_inicial: Numero;
+  reserva_emergencia: boolean; prioridade: number | null;
+};
+
+/** Histórico de uma dívida: movimentos (juros, acréscimos, descontos, pagos antes) e pagamentos pela plataforma. */
+export type HistoricoDivida = {
+  id: string; divida_id: string; data: string; tipo: "juros" | "acrescimo" | "desconto" | "pagamento_anterior" | "pagamento";
+  valor: Numero; observacao: string | null; origem: "movimento" | "lancamento";
+};
+
+export async function getDividas(casaId: string): Promise<Divida[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("dividas")
+    .select("id, credor, tipo_credor, descricao, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada, dia_vencimento, prioridade")
+    .eq("casa_id", casaId);
+  if (error) throw new Error("Não foi possível carregar as dívidas.");
+  return (data ?? []) as Divida[];
+}
+
+export async function getMetas(casaId: string): Promise<Meta[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("metas")
+    .select("id, nome, valor_alvo, data_alvo, conta_id, saldo_inicial, reserva_emergencia, prioridade")
+    .eq("casa_id", casaId);
+  if (error) throw new Error("Não foi possível carregar as metas.");
+  return (data ?? []) as Meta[];
+}
+
+export async function getHistoricoDividas(casaId: string): Promise<HistoricoDivida[]> {
+  const supabase = await createClient();
+  const [movimentos, pagamentos] = await Promise.all([
+    supabase.from("movimentos_divida").select("id, divida_id, data, tipo, valor, observacao").eq("casa_id", casaId),
+    supabase.from("lancamentos").select("id, divida_id, data, valor, descricao")
+      .eq("casa_id", casaId).eq("tipo", "pagamento_divida").eq("status", "efetivado"),
+  ]);
+  if (movimentos.error || pagamentos.error) throw new Error("Não foi possível carregar o histórico das dívidas.");
+  return [
+    ...(movimentos.data ?? []).map((m) => ({ ...m, origem: "movimento" as const }) as HistoricoDivida),
+    ...(pagamentos.data ?? []).map((l) => ({
+      id: l.id, divida_id: l.divida_id, data: l.data, tipo: "pagamento" as const, valor: l.valor,
+      observacao: l.descricao, origem: "lancamento" as const,
+    })),
+  ].sort((a, b) => b.data.localeCompare(a.data));
+}
+
 async function rpcUmaLinha<T>(funcao: string, args: Record<string, unknown>): Promise<T | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(funcao, args);
