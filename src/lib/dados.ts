@@ -20,6 +20,7 @@ export type Membro = {
   papel: "admin" | "membro";
   cor: string;
   nome: string;
+  avatar_path: string | null;
 };
 
 export type Casa = { id: string; nome: string; papel: "admin" | "membro"; cor: string };
@@ -95,22 +96,43 @@ export async function getCasa(): Promise<Casa> {
   return casa;
 }
 
-export type Perfil = { id: string; nome: string; email: string | null };
+export type Perfil = { id: string; nome: string; email: string | null; avatar_path: string | null };
 
 /** Perfil do usuário logado (nome e e-mail). */
 export async function getPerfil(): Promise<Perfil> {
   const usuario = await getUsuario();
   const supabase = await createClient();
-  const { data, error } = await supabase.from("perfis").select("nome").eq("id", usuario.id).maybeSingle();
+  const { data, error } = await supabase.from("perfis").select("nome, avatar_path").eq("id", usuario.id).maybeSingle();
   if (error) throw new Error("Não foi possível carregar o perfil.");
-  return { id: usuario.id, nome: data?.nome ?? usuario.email?.split("@")[0] ?? "Você", email: usuario.email };
+  return {
+    id: usuario.id,
+    nome: data?.nome ?? usuario.email?.split("@")[0] ?? "Você",
+    email: usuario.email,
+    avatar_path: data?.avatar_path ?? null,
+  };
+}
+
+/**
+ * Links temporários (1 hora) das fotos de perfil. O bucket é privado: o Storage só assina
+ * as fotos que o RLS deixa ver (a própria e a de quem divide carteira). Sem foto → sem link.
+ */
+export async function getFotos(caminhos: (string | null)[]): Promise<Record<string, string>> {
+  const validos = [...new Set(caminhos.filter((c): c is string => Boolean(c)))];
+  if (validos.length === 0) return {};
+  const supabase = await createClient();
+  const { data } = await supabase.storage.from("avatares").createSignedUrls(validos, 60 * 60);
+  const fotos: Record<string, string> = {};
+  for (const item of data ?? []) {
+    if (item.path && item.signedUrl && !item.error) fotos[item.path] = item.signedUrl;
+  }
+  return fotos;
 }
 
 export async function getMembros(casaId: string): Promise<Membro[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("membros")
-    .select("casa_id, usuario_id, papel, cor, perfis ( nome )")
+    .select("casa_id, usuario_id, papel, cor, perfis ( nome, avatar_path )")
     .eq("casa_id", casaId)
     .order("criado_em", { ascending: true });
   if (error) throw new Error("Não foi possível carregar os membros.");
@@ -120,6 +142,7 @@ export async function getMembros(casaId: string): Promise<Membro[]> {
     papel: m.papel,
     cor: m.cor,
     nome: (m.perfis as unknown as { nome: string } | null)?.nome ?? "—",
+    avatar_path: (m.perfis as unknown as { avatar_path: string | null } | null)?.avatar_path ?? null,
   }));
 }
 

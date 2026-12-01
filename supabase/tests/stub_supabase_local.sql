@@ -13,3 +13,22 @@ grant execute on function auth.uid() to authenticated;
 -- Como no Supabase atual: os papéis usam o schema, mas as tabelas NÃO nascem com permissão.
 -- Cada migration dá o GRANT explícito (veja 20261130215308_permissoes.sql).
 grant usage on schema public to authenticated, anon;
+
+-- Storage: só o necessário para testar as políticas do bucket de avatares.
+-- foldername() igual à do Supabase: as pastas do caminho, sem o nome do arquivo.
+create schema if not exists storage;
+create table if not exists storage.buckets (
+  id text primary key, name text not null, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[]);
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid);
+alter table storage.objects enable row level security;
+create or replace function storage.foldername(name text) returns text[] language plpgsql immutable as $$
+declare _parts text[];
+begin
+  select string_to_array(name, '/') into _parts;
+  return _parts[1:array_length(_parts, 1) - 1];
+end $$;
+grant usage on schema storage to authenticated, anon;
+grant select on storage.buckets to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;

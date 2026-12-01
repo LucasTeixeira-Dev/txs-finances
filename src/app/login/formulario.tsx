@@ -33,12 +33,7 @@ export function FormularioLogin() {
       <Campo rotulo="E-mail" id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" required />
 
       {modo === "entrar" && (
-        <div className="flex flex-col gap-1">
-          <Campo rotulo="Senha" id="senha" name="senha" type="password" autoComplete="current-password" required />
-          <button type="button" onClick={() => setModo("recuperar")} className={`self-end ${link}`}>
-            Esqueci minha senha
-          </button>
-        </div>
+        <Campo rotulo="Senha" id="senha" name="senha" type="password" autoComplete="current-password" required />
       )}
       {modo === "criar" && <CampoSenhaNova id="senha-nova" />}
 
@@ -48,7 +43,10 @@ export function FormularioLogin() {
       <Botao type="submit" disabled={pendente}>{pendente ? "Aguarde…" : BOTAO[modo]}</Botao>
 
       {modo === "entrar" ? (
-        <button type="button" onClick={() => setModo("criar")} className={link}>Primeiro acesso? Criar conta</button>
+        <div className="flex flex-col items-center gap-2">
+          <button type="button" onClick={() => setModo("recuperar")} className={link}>Esqueci minha senha</button>
+          <button type="button" onClick={() => setModo("criar")} className={link}>Primeiro acesso? Criar conta</button>
+        </div>
       ) : (
         <button type="button" onClick={() => setModo("entrar")} className={link}>Já tenho conta. Entrar</button>
       )}

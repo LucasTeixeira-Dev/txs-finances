@@ -187,11 +187,20 @@ export function SeletorCorCategoria({ nome, padrao }: { nome: string; padrao?: s
 }
 
 /**
- * Avatar da pessoa: iniciais sobre a cor dela (paleta com contraste AA para texto branco).
- * Decorativo: o nome sempre aparece ao lado, por isso aria-hidden.
+ * Avatar da pessoa: a foto (link temporário do Storage) ou, sem foto, as iniciais sobre a cor dela
+ * (paleta com contraste AA para texto branco). Decorativo: o nome sempre aparece ao lado, por isso aria-hidden.
  */
-export function Avatar({ nome, cor, tamanho = "md" }: { nome: string; cor?: string | null; tamanho?: "sm" | "md" | "lg" }) {
+export function Avatar({ nome, cor, foto, tamanho = "md" }: {
+  nome: string; cor?: string | null; foto?: string | null; tamanho?: "sm" | "md" | "lg";
+}) {
   const medida = { sm: "size-7 text-xs", md: "size-9 text-sm", lg: "size-16 text-xl" }[tamanho];
+  if (foto) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário do Storage; já vem em 256×256
+      <img src={foto} alt="" aria-hidden className={`shrink-0 rounded-full object-cover ${medida}`}
+        style={{ boxShadow: `0 0 0 2px ${cor ?? "#52525B"}` }} />
+    );
+  }
   return (
     <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${medida}`}
       style={{ backgroundColor: cor ?? "#52525B" }}>

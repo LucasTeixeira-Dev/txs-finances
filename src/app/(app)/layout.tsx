@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { sair } from "@/app/login/actions";
 import { Avatar } from "@/components/ui";
-import { getCarteiras, getCasa, getPerfil } from "@/lib/dados";
+import { getCarteiras, getCasa, getFotos, getPerfil } from "@/lib/dados";
 import { Navegacao } from "./navegacao";
 import { SeletorCarteira } from "./seletor-carteira";
 import { TempoReal } from "./tempo-real";
@@ -28,10 +28,11 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
 
 async function Sessao() {
   const [perfil, casa, carteiras] = await Promise.all([getPerfil(), getCasa(), getCarteiras()]);
+  const fotos = await getFotos([perfil.avatar_path]);
   return (
     <div className="mt-4 flex flex-col gap-3 border-t border-zinc-200 px-3 pt-4 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
       <Link href="/perfil" className="flex items-center gap-2 rounded-lg hover:opacity-80" title="Ver meu perfil">
-        <Avatar nome={perfil.nome} cor={casa.cor} tamanho="sm" />
+        <Avatar nome={perfil.nome} cor={casa.cor} foto={perfil.avatar_path ? fotos[perfil.avatar_path] : null} tamanho="sm" />
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">{perfil.nome}</span>
           <span className="truncate">{perfil.email}</span>

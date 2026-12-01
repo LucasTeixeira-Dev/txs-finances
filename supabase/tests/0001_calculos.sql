@@ -430,3 +430,33 @@ select ok('Ana não vê a carteira da empresa', (select count(*) from casas wher
 select ok('Ana não vê as contas da empresa', (select count(*) from contas where casa_id = :'casa2'), 0::bigint);
 select bloqueia('Ana não adiciona membros na empresa', format('select fn_adicionar_membro(%L, %L, %L)', :'casa2', 'ana@exemplo.com', '#DB2777'));
 select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+
+\echo '=== Foto do perfil: migration avatares'
+select ok('bucket avatares é privado e só aceita imagem', (select not public and file_size_limit = 2097152
+  and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'] from storage.buckets where id = 'avatares'), true);
+-- Leo envia a foto na própria pasta e grava no perfil
+insert into storage.objects (bucket_id, name) values ('avatares', :'L' || '/1.webp');
+update perfis set avatar_path = :'L' || '/1.webp' where id = :'L';
+select ok('Leo grava a foto no próprio perfil', (select avatar_path from perfis where id = :'L'), :'L' || '/1.webp');
+select bloqueia('foto na pasta de outra pessoa', format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'avatares', :'B' || '/x.webp'));
+select bloqueia('perfil apontando para a pasta de outra pessoa', format('update perfis set avatar_path = %L where id = %L', :'B' || '/x.webp', :'L'));
+select bloqueia('caminho com pasta extra', format('update perfis set avatar_path = %L where id = %L', :'L' || '/a/b.webp', :'L'));
+-- Ana divide a casa com o Leo: vê a foto, mas não troca nem apaga
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select ok('Ana (mesma carteira) vê a foto do Leo', (select count(*) from storage.objects where bucket_id = 'avatares' and name = :'L' || '/1.webp'), 1::bigint);
+update perfis set avatar_path = null where id = :'L';           -- RLS: 0 linhas
+delete from storage.objects where name = :'L' || '/1.webp';     -- RLS: 0 linhas
+select ok('Ana não apaga a foto do Leo', (select count(*) from storage.objects where name = :'L' || '/1.webp'), 1::bigint);
+select ok('Ana não tira a foto do perfil do Leo', (select avatar_path from perfis where id = :'L'), :'L' || '/1.webp');
+-- quem não divide carteira não vê
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso não vê a foto', (select count(*) from storage.objects where bucket_id = 'avatares'), 0::bigint);
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false) \g /dev/null
+select ok('quem não tem carteira em comum não vê', fn_compartilha_carteira(:'L'), false);
+select ok('nome de pasta estranho não dá erro', fn_compartilha_carteira('../nada'), false);
+select ok('fn_compartilha_carteira: anon não executa', has_function_privilege('anon', 'fn_compartilha_carteira(text)', 'execute'), false);
+-- Leo remove a própria foto
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+delete from storage.objects where name = :'L' || '/1.webp';
+update perfis set avatar_path = null where id = :'L';
+select ok('Leo apaga a própria foto', (select count(*) from storage.objects where bucket_id = 'avatares'), 0::bigint);

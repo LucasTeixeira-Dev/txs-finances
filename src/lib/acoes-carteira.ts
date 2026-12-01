@@ -7,8 +7,9 @@ import { z } from "zod";
 import { CORES_PESSOA } from "@/components/ui";
 import { mensagemErro, type EstadoForm } from "@/lib/acoes";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
+import { caminhoFotoValido } from "@/lib/imagem";
 import { validarSenha } from "@/lib/senha";
-import { getCarteiras, getCasa, getUsuario } from "@/lib/dados";
+import { getCarteiras, getCasa, getPerfil, getUsuario } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 
 const CORES = CORES_PESSOA.map((c) => c.valor) as [string, ...string[]];
@@ -138,4 +139,37 @@ export async function trocarSenha(_estado: EstadoForm, formData: FormData): Prom
   if (error?.code === "weak_password") return { erro: "Senha fraca ou já vazada na internet. Escolha outra." };
   if (error) return { erro: "Não foi possível trocar a senha. Saia, entre de novo e tente outra vez." };
   return { ok: "Senha trocada!" };
+}
+
+/**
+ * Depois que o navegador enviou a foto para o Storage (RLS: só na própria pasta), grava no perfil
+ * e apaga a foto anterior.
+ */
+export async function salvarFoto(caminho: string): Promise<EstadoForm> {
+  const perfil = await getPerfil();
+  if (!caminhoFotoValido(perfil.id, caminho)) return { erro: "Foto inválida." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("perfis").update({ avatar_path: caminho }).eq("id", perfil.id);
+  if (error) return { erro: "Não foi possível salvar a foto." };
+  if (perfil.avatar_path && perfil.avatar_path !== caminho) {
+    await supabase.storage.from("avatares").remove([perfil.avatar_path]); // se falhar, só sobra um arquivo antigo
+  }
+
+  revalidatePath("/", "layout");
+  return { ok: "Foto atualizada!" };
+}
+
+/** Volta para as iniciais e apaga a foto do Storage. */
+export async function removerFoto(): Promise<EstadoForm> {
+  const perfil = await getPerfil();
+  if (!perfil.avatar_path) return { ok: "Você já está sem foto." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("perfis").update({ avatar_path: null }).eq("id", perfil.id);
+  if (error) return { erro: "Não foi possível remover a foto." };
+  await supabase.storage.from("avatares").remove([perfil.avatar_path]);
+
+  revalidatePath("/", "layout");
+  return { ok: "Foto removida." };
 }

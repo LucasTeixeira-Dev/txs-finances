@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Avatar, Card, Carregando, Etiqueta } from "@/components/ui";
+import { Card, Carregando, Etiqueta } from "@/components/ui";
 import { trocarCarteira } from "@/lib/acoes-carteira";
-import { getCarteiras, getCasa, getPerfil } from "@/lib/dados";
+import { getCarteiras, getCasa, getFotos, getPerfil } from "@/lib/dados";
+import { EditorFoto } from "./editor-foto";
 import { FormularioNome, FormularioSenha } from "./formularios";
 
 export const metadata: Metadata = { title: "Perfil" };
@@ -21,20 +22,22 @@ export default function PaginaPerfil() {
 
 async function Conteudo() {
   const [perfil, ativa, carteiras] = await Promise.all([getPerfil(), getCasa(), getCarteiras()]);
+  const fotos = await getFotos([perfil.avatar_path]);
+  const foto = perfil.avatar_path ? fotos[perfil.avatar_path] ?? null : null;
 
   return (
     <>
       <Card titulo="Seus dados">
-        <div className="mb-4 flex items-center gap-4">
-          <Avatar nome={perfil.nome} cor={ativa.cor} tamanho="lg" />
-          <div className="flex min-w-0 flex-col text-sm">
-            <span className="truncate text-base font-semibold">{perfil.nome}</span>
-            <span className="truncate text-zinc-500">{perfil.email}</span>
-          </div>
+        <div className="mb-4 flex min-w-0 flex-col text-sm">
+          <span className="truncate text-base font-semibold">{perfil.nome}</span>
+          <span className="truncate text-zinc-500">{perfil.email}</span>
         </div>
-        <FormularioNome nome={perfil.nome} />
+        <EditorFoto usuarioId={perfil.id} nome={perfil.nome} cor={ativa.cor} foto={foto} />
+        <div className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <FormularioNome nome={perfil.nome} />
+        </div>
         <p className="mt-3 text-xs text-zinc-500">
-          O e-mail é o seu login e não muda por aqui. O avatar usa as suas iniciais na sua cor de cada carteira.
+          O e-mail é o seu login e não muda por aqui. Sem foto, o avatar mostra as suas iniciais na sua cor de cada carteira.
         </p>
       </Card>
 

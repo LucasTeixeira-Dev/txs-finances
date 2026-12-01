@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { BotaoAcao, BotaoExcluir } from "@/components/formularios";
 import { Avatar, Card, Carregando, Etiqueta, Mensagem } from "@/components/ui";
 import { definirPapel, removerMembro } from "@/lib/acoes-carteira";
-import { getCasa, getMembros, getUsuario } from "@/lib/dados";
+import { getCasa, getFotos, getMembros, getUsuario } from "@/lib/dados";
 import { FormularioMembro } from "./formulario-membro";
 
 export const metadata: Metadata = { title: "Configurações" };
@@ -20,6 +20,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
   const { bemvindo } = await searchParams;
   const [casa, usuario] = await Promise.all([getCasa(), getUsuario()]);
   const membros = await getMembros(casa.id);
+  const fotos = await getFotos(membros.map((m) => m.avatar_path));
   const ehAdmin = casa.papel === "admin";
   const admins = membros.filter((m) => m.papel === "admin").length;
 
@@ -37,7 +38,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
             return (
               <li key={m.usuario_id} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <span className="flex items-center gap-3">
-                  <Avatar nome={m.nome} cor={m.cor} />
+                  <Avatar nome={m.nome} cor={m.cor} foto={m.avatar_path ? fotos[m.avatar_path] : null} />
                   <span className="flex flex-col">
                     <span className="font-medium">{m.nome}{eu && <span className="font-normal text-zinc-500"> (você)</span>}</span>
                     <span><Etiqueta>{m.papel === "admin" ? "Admin" : "Membro"}</Etiqueta></span>
