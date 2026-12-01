@@ -166,6 +166,79 @@ export async function getCategorias(casaId: string): Promise<Categoria[]> {
   return (data ?? []) as Categoria[];
 }
 
+// ---------------------------------------------------------------- lançamentos e recorrências (etapa 3)
+
+export type TipoLancamento =
+  | "receita" | "despesa" | "transferencia" | "pagamento_fatura" | "pagamento_divida" | "aporte_meta" | "resgate_meta";
+
+export type Lancamento = {
+  id: string; tipo: TipoLancamento; descricao: string; valor: Numero; data: string; competencia: string;
+  conta_origem_id: string | null; conta_destino_id: string | null; categoria_id: string | null;
+  recorrencia_id: string | null; natureza_receita: "fixa" | "variavel" | "avulsa" | null; observacao: string | null;
+};
+
+/** Lançamentos de uma competência (mês), mais recentes primeiro. */
+export async function getLancamentos(casaId: string, competencia: string): Promise<Lancamento[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lancamentos")
+    .select("id, tipo, descricao, valor, data, competencia, conta_origem_id, conta_destino_id, categoria_id, recorrencia_id, natureza_receita, observacao")
+    .eq("casa_id", casaId)
+    .eq("competencia", competencia)
+    .neq("status", "cancelado")
+    .order("data", { ascending: false })
+    .order("criado_em", { ascending: false });
+  if (error) throw new Error("Não foi possível carregar os lançamentos.");
+  return (data ?? []) as Lancamento[];
+}
+
+/** Cadastro das recorrências (contas fixas, contas mensais e rendas fixas). */
+export type Recorrencia = {
+  id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel"; categoria_id: string;
+  valor_previsto: Numero; dia_vencimento: number; forma: "conta" | "cartao"; conta_id: string | null;
+  cartao_id: string | null; responsavel_id: string | null; inicio_mes: string; fim_mes: string | null;
+};
+
+/** C14 · uma linha por recorrência que aparece no mês, com situação calculada pelo banco. */
+export type RecorrenciaMes = {
+  recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel";
+  categoria_id: string; forma: "conta" | "cartao"; conta_id: string | null; cartao_id: string | null;
+  responsavel_id: string | null; valor_previsto: Numero; ultimo_valor: Numero; ultimo_mes: string | null;
+  valor_referencia: Numero; vencimento: string; valor_realizado: Numero; diferenca: Numero;
+  situacao: "paga" | "recebida" | "pendente" | "atrasada";
+  /** dados do cadastro (para editar, reajustar e remover) */
+  cadastro: Recorrencia;
+};
+
+/** C15 · aba Entrada mensal. */
+export type EntradaMes = {
+  natureza: "fixa" | "variavel" | "avulsa"; recorrencia_id: string | null; lancamento_id: string | null;
+  descricao: string; categoria_id: string; previsto: Numero; recebido: Numero; data: string; situacao: string;
+};
+
+export async function getRecorrenciasMes(casaId: string, competencia: string): Promise<RecorrenciaMes[]> {
+  const supabase = await createClient();
+  const [mes, cadastro] = await Promise.all([
+    supabase.rpc("fn_recorrencias_mes", { p_casa: casaId, p_mes: competencia }),
+    supabase.from("recorrencias")
+      .select("id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, forma, conta_id, cartao_id, responsavel_id, inicio_mes, fim_mes")
+      .eq("casa_id", casaId),
+  ]);
+  if (mes.error || cadastro.error) throw new Error("Não foi possível carregar as contas do mês.");
+  const porId = new Map(((cadastro.data ?? []) as Recorrencia[]).map((r) => [r.id, r]));
+  return ((mes.data ?? []) as Omit<RecorrenciaMes, "cadastro">[])
+    .filter((r) => porId.has(r.recorrencia_id))
+    .map((r) => ({ ...r, cadastro: porId.get(r.recorrencia_id)! }))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao, "pt-BR"));
+}
+
+export async function getEntradasMes(casaId: string, competencia: string): Promise<EntradaMes[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_entradas_mes", { p_casa: casaId, p_mes: competencia });
+  if (error) throw new Error("Não foi possível carregar as entradas do mês.");
+  return ((data ?? []) as EntradaMes[]).sort((a, b) => a.data.localeCompare(b.data));
+}
+
 async function rpcUmaLinha<T>(funcao: string, args: Record<string, unknown>): Promise<T | null> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(funcao, args);

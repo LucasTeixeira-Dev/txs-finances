@@ -3,18 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const SUB_ABAS = [
-  { href: "/configuracoes", rotulo: "Membros" },
-  { href: "/configuracoes/contas", rotulo: "Contas" },
-  { href: "/configuracoes/cartoes", rotulo: "Cartões" },
-  { href: "/configuracoes/categorias", rotulo: "Categorias" },
-] as const;
-
-export function SubAbas() {
+/** Sub-abas de uma seção (ex.: Configurações, Contas). A ativa é a do caminho exato. */
+export function SubAbas({ abas, rotulo }: { abas: readonly { href: string; rotulo: string }[]; rotulo: string }) {
   const caminho = usePathname();
   return (
-    <nav aria-label="Seções de configurações" className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
-      {SUB_ABAS.map((aba) => {
+    <nav aria-label={rotulo} className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+      {abas.map((aba) => {
         const ativa = caminho === aba.href;
         return (
           <Link

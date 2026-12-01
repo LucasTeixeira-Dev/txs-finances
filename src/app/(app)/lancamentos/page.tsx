@@ -1,13 +1,138 @@
 import type { Metadata } from "next";
-import { EmConstrucao } from "../em-construcao";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Card, Carregando, Etiqueta, Expansivel } from "@/components/ui";
+import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEITA } from "@/lib/cadastros";
+import { getCasa, getCategorias, getContas, getLancamentos, type Lancamento } from "@/lib/dados";
+import { brl, competenciaDe, dataBR, hojeISO, mesParam } from "@/lib/format";
+import { SeletorMes } from "../seletor-mes";
+import { excluirLancamento } from "./actions";
+import { ExcluirLancamento, FormularioLancamento, type OpcoesLancamento } from "./formulario";
 
 export const metadata: Metadata = { title: "Lançamentos" };
 
-export default function PaginaLancamentos() {
+const FILTROS = [
+  { valor: "", rotulo: "Todos" },
+  { valor: "despesa", rotulo: "Despesas" },
+  { valor: "receita", rotulo: "Receitas" },
+  { valor: "transferencia", rotulo: "Transferências" },
+] as const;
+
+/** Tipos que esta tela edita; os demais (fatura, dívida, meta) ganham telas próprias nas próximas etapas. */
+const EDITAVEIS = new Set(["despesa", "receita", "transferencia"]);
+
+export default function PaginaLancamentos({ searchParams }: PageProps<"/lancamentos">) {
   return (
-    <EmConstrucao
-      titulo="Lançamentos"
-      descricao="Lista de todas as movimentações com filtros, e lançamento rápido de receita, despesa, transferência e pagamentos."
-    />
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <h1 className="text-2xl font-bold">Lançamentos</h1>
+      <Suspense fallback={<Carregando />}>
+        <Conteudo searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamentos">["searchParams"] }) {
+  const params = await searchParams;
+  const competencia = competenciaDe(params.mes);
+  const filtro = typeof params.tipo === "string" && EDITAVEIS.has(params.tipo) ? params.tipo : "";
+  const casa = await getCasa();
+  const [lancamentos, contas, categorias] = await Promise.all([
+    getLancamentos(casa.id, competencia),
+    getContas(casa.id),
+    getCategorias(casa.id),
+  ]);
+  const hoje = hojeISO();
+  const opcoes: OpcoesLancamento = {
+    contasPote: opcoesConta(contas),
+    contasComLivre: opcoesConta(contas, { comLivre: true }),
+    categoriasDespesa: opcoesCategoria(categorias, "despesa"),
+    categoriasReceita: opcoesCategoria(categorias, "receita"),
+  };
+  const nomeConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
+  const lista = filtro ? lancamentos.filter((l) => l.tipo === filtro) : lancamentos;
+  const mes = mesParam(competencia);
+
+  return (
+    <>
+      <SeletorMes caminho="/lancamentos" competencia={competencia} />
+
+      <Card titulo="Novo lançamento">
+        <FormularioLancamento opcoes={opcoes} hoje={hoje} />
+      </Card>
+
+      <Card titulo={`Lançamentos do mês (${lista.length})`}>
+        <nav aria-label="Filtrar por tipo" className="mb-3 flex flex-wrap gap-2 text-sm">
+          {FILTROS.map((f) => (
+            <Link
+              key={f.valor}
+              href={`/lancamentos?mes=${mes}${f.valor ? `&tipo=${f.valor}` : ""}`}
+              aria-current={filtro === f.valor ? "page" : undefined}
+              className={`rounded-full border px-3 py-1 ${filtro === f.valor ? "border-emerald-700 bg-emerald-700 text-white" : "border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"}`}
+            >
+              {f.rotulo}
+            </Link>
+          ))}
+        </nav>
+        {lista.length === 0 ? (
+          <p className="text-sm text-zinc-500">Nenhum lançamento {filtro ? "desse tipo " : ""}neste mês.</p>
+        ) : (
+          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {lista.map((l) => (
+              <Item key={l.id} l={l} nomeConta={nomeConta} nomeCategoria={nomeCategoria} opcoes={opcoes} hoje={hoje} />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+type PropsItem = {
+  l: Lancamento;
+  nomeConta: Map<string, string>;
+  nomeCategoria: Map<string, string>;
+  opcoes: OpcoesLancamento;
+  hoje: string;
+};
+
+function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
+  const origem = l.conta_origem_id ? nomeConta.get(l.conta_origem_id) ?? "—" : null;
+  const destino = l.conta_destino_id ? nomeConta.get(l.conta_destino_id) ?? "—" : null;
+  const contas = origem && destino ? `${origem} → ${destino}` : origem ? `saiu de ${origem}` : destino ? `entrou em ${destino}` : "";
+  const futuro = l.data > hoje;
+  return (
+    <li className="flex flex-col gap-3 py-3">
+      <div className="flex items-start justify-between gap-4 text-sm">
+        <div className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2 font-medium">
+            {l.descricao}
+            <Etiqueta>{ROTULO_LANCAMENTO[l.tipo]}</Etiqueta>
+            {l.natureza_receita && <Etiqueta>Renda {ROTULO_NATUREZA_RECEITA[l.natureza_receita].toLowerCase()}</Etiqueta>}
+            {l.recorrencia_id && l.tipo === "despesa" && <Etiqueta>Conta do mês</Etiqueta>}
+            {futuro && <Etiqueta>Agendado</Etiqueta>}
+          </span>
+          <span className="text-zinc-500">
+            {dataBR(l.data)}
+            {l.categoria_id && ` · ${nomeCategoria.get(l.categoria_id) ?? "—"}`}
+            {contas && ` · ${contas}`}
+          </span>
+          {l.observacao && <span className="text-zinc-500">{l.observacao}</span>}
+        </div>
+        <span className="shrink-0 font-semibold tabular-nums">
+          {l.tipo === "receita" ? "+ " : l.tipo === "transferencia" ? "" : "− "}
+          {brl(l.valor)}
+        </span>
+      </div>
+      {EDITAVEIS.has(l.tipo) && (
+        <div className="flex flex-col items-start gap-2">
+          <Expansivel rotulo="Editar">
+            <FormularioLancamento lancamento={l} opcoes={opcoes} hoje={hoje} />
+          </Expansivel>
+          <ExcluirLancamento acao={excluirLancamento.bind(null, l.id)} descricao={l.descricao} />
+        </div>
+      )}
+    </li>
   );
 }

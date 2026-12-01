@@ -55,6 +55,15 @@ export function opcional(formData: FormData, campo: string): string | null {
 
 const idValido = z.uuid();
 
+/** Quais das contas informadas são livres (dinheiro pessoal, fora do pote). */
+export async function contasLivres(casaId: string, ids: (string | null)[]): Promise<Set<string>> {
+  const validos = ids.filter((id): id is string => Boolean(id));
+  if (validos.length === 0) return new Set();
+  const supabase = await createClient();
+  const { data } = await supabase.from("contas").select("id").eq("casa_id", casaId).eq("tipo", "livre").in("id", validos);
+  return new Set((data ?? []).map((c) => c.id as string));
+}
+
 type Gerenciavel = {
   tabela: "contas" | "cartoes" | "categorias";
   campoAtivo: "ativa" | "ativo";

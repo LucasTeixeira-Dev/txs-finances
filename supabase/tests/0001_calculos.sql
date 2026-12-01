@@ -338,3 +338,27 @@ select ok('todas as FKs têm índice cobrindo', (select count(*) from pg_constra
   where c.contype = 'f' and c.connamespace = 'public'::regnamespace
     and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
       and array_to_string((i.indkey::int2[])[0:array_length(c.conkey, 1) - 1], ',') = array_to_string(c.conkey, ','))), 0::bigint);
+
+\echo '=== Recorrências (etapa 3): migration 20261201193738_recorrencias'
+-- novo valor a partir de jan/27: dez mantém o valor antigo, jan usa o novo, sem duplicar a conta
+select ok('reajuste do Aluguel cria nova versão', fn_reajustar_recorrencia(:'f_alug', '2027-01-01', 1900) <> :'f_alug'::uuid, true);
+select ok('dez mantém o Aluguel antigo', (select valor_previsto || ' ' || situacao from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Aluguel'), '1832.11 paga');
+select ok('jan usa o Aluguel novo', (select valor_previsto || ' ' || situacao from fn_recorrencias_mes(:'casa', '2027-01-01') where descricao = 'Aluguel'), '1900.00 pendente');
+select ok('Aluguel aparece uma vez em jan', (select count(*) from fn_recorrencias_mes(:'casa', '2027-01-01') where descricao = 'Aluguel'), 1::bigint);
+select ok('versão antiga termina em dez', (select fim_mes from recorrencias where id = :'f_alug'), '2026-12-01'::date);
+-- no primeiro mês não há passado: só troca o valor
+select id as f_luz from recorrencias where descricao = 'Luz' \gset
+select ok('reajuste no mês de início só troca o valor', fn_reajustar_recorrencia(:'f_luz', '2026-12-01', 110), :'f_luz'::uuid);
+select ok('Luz com valor novo em dez', (select valor_previsto from recorrencias where id = :'f_luz'), 110.00::numeric);
+select bloqueia('reajustar conta mensal (sem valor)', format('select fn_reajustar_recorrencia(%L, %L, 90)', :'f_agua', '2027-01-01'));
+select bloqueia('reajustar com valor zero', format('select fn_reajustar_recorrencia(%L, %L, 0)', :'f_luz', '2027-01-01'));
+-- pagamento órfão
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa', 'despesa', 'Luz jan', 120, '2027-01-14', :'cj', :'c_luz', :'f_luz');
+select bloqueia('reajustar Luz em jan com jan já paga', format('select fn_reajustar_recorrencia(%L, %L, 130)', :'f_luz', '2027-01-01'));
+select ok('Luz continua sem fim depois do bloqueio', (select fim_mes from recorrencias where id = :'f_luz'), null::date);
+select bloqueia('remover Luz em dez com jan já paga', format('update recorrencias set fim_mes = %L where id = %L', '2026-12-01', :'f_luz'));
+select bloqueia('mover início da Água para depois do mês pago', format('update recorrencias set inicio_mes = %L where id = %L', '2026-12-01', :'f_agua'));
+update recorrencias set fim_mes = '2026-11-01' where id = :'f_agua';
+select ok('remover Água em nov (último mês pago) é permitido', (select count(*) from fn_recorrencias_mes(:'casa', '2026-12-01') where descricao = 'Água'), 0::bigint);
+select bloqueia('reajustar depois de removida', format('select fn_reajustar_recorrencia(%L, %L, 2000)', :'f_alug', '2027-02-01'));

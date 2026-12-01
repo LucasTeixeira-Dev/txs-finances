@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import { EmConstrucao } from "../em-construcao";
+import { Suspense } from "react";
+import { Carregando } from "@/components/ui";
+import { VisaoContas } from "./visao";
 
-export const metadata: Metadata = { title: "Contas" };
+export const metadata: Metadata = { title: "Contas fixas" };
 
-export default function PaginaContas() {
+export default function PaginaContasFixas({ searchParams }: PageProps<"/contas">) {
   return (
-    <EmConstrucao
-      titulo="Contas"
-      descricao="Contas fixas (valor fixo, se repetem) e Contas mensais (variáveis, lembrete sem valor), com o botão Pagar."
-    />
+    <Suspense fallback={<Carregando />}>
+      <VisaoContas natureza="fixa" caminho="/contas" searchParams={searchParams} />
+    </Suspense>
   );
 }

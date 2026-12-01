@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { brl, competenciaDe, dataBR, lerValorBR, mesAtual, nomeMes, num, pct, somarMeses, valorParaCampo } from "../src/lib/format";
+import {
+  brl, competenciaDe, dataBR, dataSugerida, lerValorBR, mesAtual, mesDaData, mesDeCampo, nomeMes, num, pct, somarMeses, valorParaCampo,
+} from "../src/lib/format";
 
 describe("format", () => {
   it("formata reais e trata vazio", () => {
@@ -53,6 +55,18 @@ describe("format", () => {
     expect(valorParaCampo(0)).toBe("0,00");
     expect(valorParaCampo(null)).toBe("");
     expect(lerValorBR(valorParaCampo("98765.43"))).toBe(98765.43);
+  });
+
+  it("converte mês de campo e data em competência", () => {
+    expect(mesDeCampo("2027-01")).toBe("2027-01-01");
+    expect(mesDeCampo("2027-13")).toBeNull();
+    expect(mesDeCampo("")).toBeNull();
+    expect(mesDaData("2026-12-15")).toBe("2026-12-01");
+  });
+
+  it("sugere hoje no mês atual e o vencimento nos outros meses", () => {
+    expect(dataSugerida("2026-12-01", "2026-12-10", "2026-12-15")).toBe("2026-12-15");
+    expect(dataSugerida("2027-01-01", "2027-01-10", "2026-12-15")).toBe("2027-01-10");
   });
 
   it("navega entre meses atravessando o ano", () => {

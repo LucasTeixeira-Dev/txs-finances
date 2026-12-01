@@ -94,6 +94,22 @@ export function nomeMes(competencia: string): string {
   return `${MESES[m - 1]} ${a}`;
 }
 
+/** Campo <input type="month"> ("2026-12") → competência "2026-12-01". Inválido → null. */
+export function mesDeCampo(valor: string | null | undefined): string | null {
+  const m = (valor ?? "").match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+  return m ? `${m[1]}-${m[2]}-01` : null;
+}
+
+/** "2026-12-15" → "2026-12-01" (competência padrão de uma data). */
+export function mesDaData(data: string): string {
+  return `${data.slice(0, 7)}-01`;
+}
+
+/** Data sugerida ao pagar/receber no mês: hoje, se hoje é desse mês; senão, o vencimento. */
+export function dataSugerida(competencia: string, vencimento: string, hoje: string): string {
+  return hoje.slice(0, 7) === competencia.slice(0, 7) ? hoje : vencimento;
+}
+
 /** "2026-12-01" → "2026-12" (formato da URL) */
 export function mesParam(competencia: string): string {
   return competencia.slice(0, 7);

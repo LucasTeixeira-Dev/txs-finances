@@ -1,6 +1,6 @@
 /** Rótulos dos cadastros, usados tanto nas páginas (servidor) quanto nos formulários (cliente). */
 
-import type { TipoConta } from "@/lib/dados";
+import type { Categoria, Conta, TipoConta, TipoLancamento } from "@/lib/dados";
 
 export const TIPOS_CONTA: { valor: TipoConta; rotulo: string }[] = [
   { valor: "corrente", rotulo: "Conta corrente" },
@@ -11,3 +11,35 @@ export const TIPOS_CONTA: { valor: TipoConta; rotulo: string }[] = [
 ];
 
 export const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => i + 1);
+
+export const ROTULO_LANCAMENTO: Record<TipoLancamento, string> = {
+  receita: "Receita",
+  despesa: "Despesa",
+  transferencia: "Transferência",
+  pagamento_fatura: "Pagamento de fatura",
+  pagamento_divida: "Pagamento de dívida",
+  aporte_meta: "Aporte em meta",
+  resgate_meta: "Resgate de meta",
+};
+
+export const ROTULO_NATUREZA_RECEITA = { fixa: "Fixa", variavel: "Variável", avulsa: "Avulsa" } as const;
+
+export const ROTULO_SITUACAO = { paga: "Paga", recebida: "Recebida", pendente: "Pendente", atrasada: "Atrasada" } as const;
+
+export type Opcao = { valor: string; rotulo: string };
+
+/** Categorias ativas de um tipo, com subcategoria como "Principal › Sub", em ordem alfabética. */
+export function opcoesCategoria(categorias: Categoria[], tipo: "receita" | "despesa", incluirId?: string | null): Opcao[] {
+  const nome = new Map(categorias.map((c) => [c.id, c.nome]));
+  return categorias
+    .filter((c) => c.tipo === tipo && (c.ativa || c.id === incluirId))
+    .map((c) => ({ valor: c.id, rotulo: (c.pai_id ? `${nome.get(c.pai_id)} › ${c.nome}` : c.nome) + (c.ativa ? "" : " (inativa)") }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+}
+
+/** Contas ativas do pote (sem as livres), mais a livre se pedido. */
+export function opcoesConta(contas: Conta[], { comLivre = false, incluirId }: { comLivre?: boolean; incluirId?: string | null } = {}): Opcao[] {
+  return contas
+    .filter((c) => (c.ativa && (comLivre || c.tipo !== "livre")) || c.id === incluirId)
+    .map((c) => ({ valor: c.id, rotulo: c.nome + (c.tipo === "livre" ? " (livre)" : "") + (c.ativa ? "" : " (inativa)") }));
+}

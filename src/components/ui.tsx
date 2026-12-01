@@ -56,6 +56,24 @@ export function Caixa({ rotulo, id, ...props }: Omit<ComponentProps<"input">, "t
   );
 }
 
+/** Bloco que abre e fecha (Pagar, Editar…), sem JavaScript: usa <details>. */
+export function Expansivel({ rotulo, children, destaque = false }: { rotulo: string; children: ReactNode; destaque?: boolean }) {
+  return (
+    <details className="group">
+      <summary
+        className={`inline-flex cursor-pointer list-none items-center rounded-lg px-3 py-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden ${
+          destaque
+            ? "bg-emerald-700 text-white hover:bg-emerald-800"
+            : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        }`}
+      >
+        {rotulo}
+      </summary>
+      <div className="mt-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">{children}</div>
+    </details>
+  );
+}
+
 /** Texto de apoio abaixo de um campo. */
 export function Dica({ children }: { children: ReactNode }) {
   return <p className="text-xs text-zinc-500">{children}</p>;
