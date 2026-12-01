@@ -98,7 +98,7 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
       </div>
 
       {tipo === "transferencia" && (
-        <Dica>Transferência entre contas da casa não é receita nem despesa. Para a conta livre de alguém, é o dinheiro livre do mês.</Dica>
+        <Dica>Transferência entre contas da carteira não é receita nem despesa. Para a conta livre de alguém, é o dinheiro livre do mês.</Dica>
       )}
       {tipo === "receita" && !deRecorrencia && (
         <Dica>Salários e outras rendas que se repetem são cadastrados como renda fixa na aba Entrada mensal.</Dica>

@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { iniciais } from "@/lib/carteira";
 
 /** Componentes visuais simples (Tailwind), sem dependências externas. */
 
@@ -182,5 +183,19 @@ export function SeletorCorCategoria({ nome, padrao }: { nome: string; padrao?: s
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * Avatar da pessoa: iniciais sobre a cor dela (paleta com contraste AA para texto branco).
+ * Decorativo: o nome sempre aparece ao lado, por isso aria-hidden.
+ */
+export function Avatar({ nome, cor, tamanho = "md" }: { nome: string; cor?: string | null; tamanho?: "sm" | "md" | "lg" }) {
+  const medida = { sm: "size-7 text-xs", md: "size-9 text-sm", lg: "size-16 text-xl" }[tamanho];
+  return (
+    <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${medida}`}
+      style={{ backgroundColor: cor ?? "#52525B" }}>
+      {iniciais(nome)}
+    </span>
   );
 }

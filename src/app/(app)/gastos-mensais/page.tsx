@@ -46,7 +46,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-men
         <Destaque rotulo="Ainda falta sair neste mês" valor={brl(resumo?.falta_sair_mes)} />
       </div>
 
-      <Card titulo="Despesas da casa">
+      <Card titulo="Despesas por categoria">
         <div className="mb-3">
           <Linha rotulo="Pago pela conta" valor={brl(resumo?.consumo_conta)} />
           <Linha rotulo="No cartão (faturas que vencem no mês)" valor={brl(resumo?.consumo_cartao)} />

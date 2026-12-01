@@ -1,11 +1,13 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { COOKIE_CARTEIRA } from "@/lib/carteira";
 import { createClient } from "@/lib/supabase/server";
 
 /**
  * Camada de acesso a dados (DAL).
  * Toda leitura passa por aqui, sempre com a sessão do usuário: o RLS do banco
- * garante que cada um só enxerga a própria casa.
+ * garante que cada um só enxerga as próprias carteiras (tabela "casas" no banco).
  */
 
 export type Numero = number | string | null;
@@ -59,28 +61,49 @@ export async function getUsuario(): Promise<Usuario> {
   return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 }
 
-/** Casa do usuário, ou null se ele ainda não participa de nenhuma. */
-export async function getCasaOuNull(): Promise<Casa | null> {
+/** Todas as carteiras de que o usuário participa, da mais antiga para a mais nova. */
+export async function getCarteiras(): Promise<Casa[]> {
   const usuario = await getUsuario();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("membros")
     .select("papel, cor, casas ( id, nome )")
     .eq("usuario_id", usuario.id)
-    .order("criado_em", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error("Não foi possível carregar a casa.");
-  if (!data) return null;
-  const casa = data.casas as unknown as { id: string; nome: string };
-  return { id: casa.id, nome: casa.nome, papel: data.papel, cor: data.cor };
+    .order("criado_em", { ascending: true });
+  if (error) throw new Error("Não foi possível carregar as carteiras.");
+  return (data ?? []).map((m) => {
+    const casa = m.casas as unknown as { id: string; nome: string };
+    return { id: casa.id, nome: casa.nome, papel: m.papel, cor: m.cor };
+  });
 }
 
-/** Casa do usuário ou redireciona para o cadastro inicial. */
+/**
+ * Carteira ativa: a escolhida no seletor (cookie), se o usuário ainda for membro dela;
+ * senão, a mais antiga. Null se ele ainda não participa de nenhuma.
+ * O cookie só escolhe entre as carteiras que o RLS já liberou: mexer nele não dá acesso a nada.
+ */
+export async function getCasaOuNull(): Promise<Casa | null> {
+  const [carteiras, jar] = await Promise.all([getCarteiras(), cookies()]);
+  const escolhida = jar.get(COOKIE_CARTEIRA)?.value;
+  return carteiras.find((c) => c.id === escolhida) ?? carteiras[0] ?? null;
+}
+
+/** Carteira ativa ou redireciona para o cadastro inicial. */
 export async function getCasa(): Promise<Casa> {
   const casa = await getCasaOuNull();
   if (!casa) redirect("/onboarding");
   return casa;
+}
+
+export type Perfil = { id: string; nome: string; email: string | null };
+
+/** Perfil do usuário logado (nome e e-mail). */
+export async function getPerfil(): Promise<Perfil> {
+  const usuario = await getUsuario();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("perfis").select("nome").eq("id", usuario.id).maybeSingle();
+  if (error) throw new Error("Não foi possível carregar o perfil.");
+  return { id: usuario.id, nome: data?.nome ?? usuario.email?.split("@")[0] ?? "Você", email: usuario.email };
 }
 
 export async function getMembros(casaId: string): Promise<Membro[]> {

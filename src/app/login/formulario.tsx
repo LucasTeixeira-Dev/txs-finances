@@ -14,6 +14,9 @@ export function FormularioLogin() {
 
   return (
     <form action={modo === "entrar" ? acaoEntrar : acaoCriar} className="flex flex-col gap-4">
+      {modo === "criar" && (
+        <Campo rotulo="Nome completo" id="nome" name="nome" autoComplete="name" minLength={2} maxLength={80} required />
+      )}
       <Campo rotulo="E-mail" id="email" name="email" type="email" autoComplete="email" required />
       <Campo
         rotulo="Senha"

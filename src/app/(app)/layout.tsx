@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { sair } from "@/app/login/actions";
-import { getCasa, getUsuario } from "@/lib/dados";
+import { Avatar } from "@/components/ui";
+import { getCarteiras, getCasa, getPerfil } from "@/lib/dados";
 import { Navegacao } from "./navegacao";
+import { SeletorCarteira } from "./seletor-carteira";
 import { TempoReal } from "./tempo-real";
 
 /**
@@ -24,15 +27,18 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
 }
 
 async function Sessao() {
-  const [usuario, casa] = await Promise.all([getUsuario(), getCasa()]);
+  const [perfil, casa, carteiras] = await Promise.all([getPerfil(), getCasa(), getCarteiras()]);
   return (
-    <div className="mt-4 border-t border-zinc-200 px-3 pt-4 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
-      <p className="flex items-center gap-2 font-medium text-zinc-800 dark:text-zinc-200">
-        <span aria-hidden className="size-3 rounded-full" style={{ backgroundColor: casa.cor }} />
-        {casa.nome}
-      </p>
-      <p className="truncate" title={usuario.email ?? undefined}>{usuario.email}</p>
-      <form action={sair} className="mt-2">
+    <div className="mt-4 flex flex-col gap-3 border-t border-zinc-200 px-3 pt-4 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+      <Link href="/perfil" className="flex items-center gap-2 rounded-lg hover:opacity-80" title="Ver meu perfil">
+        <Avatar nome={perfil.nome} cor={casa.cor} tamanho="sm" />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">{perfil.nome}</span>
+          <span className="truncate">{perfil.email}</span>
+        </span>
+      </Link>
+      <SeletorCarteira carteiras={carteiras.map((c) => ({ id: c.id, nome: c.nome }))} ativa={casa.id} />
+      <form action={sair}>
         <button type="submit" className="text-emerald-700 hover:underline dark:text-emerald-400">Sair</button>
       </form>
       <TempoReal casaId={casa.id} />

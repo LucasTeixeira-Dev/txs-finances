@@ -32,7 +32,7 @@ export function FormularioConta({ conta, membros, hoje }: Props) {
           defaultValue={v?.instituicao ?? conta?.instituicao ?? ""} />
         <Selecao rotulo={livre ? "Titular (obrigatório)" : "Titular (opcional)"} id={`${p}-titular`} name="titular_id"
           required={livre} defaultValue={v?.titular_id ?? conta?.titular_id ?? ""}>
-          <option value="">{livre ? "Escolha quem é o titular" : "Da casa (sem titular)"}</option>
+          <option value="">{livre ? "Escolha quem é o titular" : "Da carteira (sem titular)"}</option>
           {membros.map((m) => (
             <option key={m.usuario_id} value={m.usuario_id}>{m.nome}</option>
           ))}

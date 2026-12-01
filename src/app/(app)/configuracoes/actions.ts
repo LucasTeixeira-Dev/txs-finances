@@ -17,7 +17,7 @@ const novoMembro = z.object({
 
 export async function adicionarMembro(_estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
   const casa = await getCasa(); // revalida a sessão aqui dentro
-  if (casa.papel !== "admin") return { erro: "Só o admin da casa pode adicionar membros." };
+  if (casa.papel !== "admin") return { erro: "Só um admin da carteira pode adicionar membros." };
 
   const dados = novoMembro.safeParse({
     email: String(formData.get("email") ?? "").trim().toLowerCase(),
@@ -33,7 +33,7 @@ export async function adicionarMembro(_estado: EstadoForm, formData: FormData): 
   });
 
   if (error) {
-    if (error.code === "23505") return { erro: "Essa cor já é de outra pessoa da casa." };
+    if (error.code === "23505") return { erro: "Essa cor já é de outra pessoa da carteira." };
     if (error.message.includes("não encontrado")) {
       return { erro: "Esse e-mail ainda não tem conta. Peça para a pessoa criar a conta primeiro." };
     }
@@ -41,5 +41,5 @@ export async function adicionarMembro(_estado: EstadoForm, formData: FormData): 
   }
 
   revalidatePath("/configuracoes");
-  return { ok: "Membro adicionado!" };
+  return { ok: "Membro adicionado! Se já estiver logada, a pessoa só precisa recarregar a página." };
 }

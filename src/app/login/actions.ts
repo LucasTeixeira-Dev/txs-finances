@@ -34,7 +34,11 @@ export async function entrar(_estado: EstadoLogin, formData: FormData): Promise<
   redirect("/painel");
 }
 
+const nomeCompleto = z.string().trim().min(2, "Informe seu nome completo.").max(80, "Nome muito longo (até 80 letras).");
+
 export async function criarConta(_estado: EstadoLogin, formData: FormData): Promise<EstadoLogin> {
+  const nome = nomeCompleto.safeParse(String(formData.get("nome") ?? "").replace(/\s+/g, " "));
+  if (!nome.success) return { erro: nome.error.issues[0]?.message };
   const dados = ler(formData);
   if (!dados.success) return { erro: dados.error.issues[0]?.message };
 
@@ -43,7 +47,8 @@ export async function criarConta(_estado: EstadoLogin, formData: FormData): Prom
   const { data, error } = await supabase.auth.signUp({
     email: dados.data.email,
     password: dados.data.senha,
-    options: { emailRedirectTo: `${origem}/auth/confirm?next=/onboarding` },
+    // O banco cria o perfil com esse nome (fn_novo_usuario lê raw_user_meta_data.nome)
+    options: { emailRedirectTo: `${origem}/auth/confirm?next=/onboarding`, data: { nome: nome.data } },
   });
   if (error) return { erro: "Não foi possível criar a conta. Verifique se os cadastros estão liberados no Supabase." };
 

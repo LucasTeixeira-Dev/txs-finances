@@ -30,7 +30,8 @@ export default function PaginaComoUsar() {
 
       <Secao n={1}>
         <ul className="flex flex-col gap-2">
-          <Item><strong>Pote único:</strong> a renda dos dois entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Os dois veem exatamente os mesmos números.</Item>
+          <Item><strong>Pote único:</strong> a renda de quem participa da carteira entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Todos veem exatamente os mesmos números.</Item>
+          <Item><strong>Carteiras separadas:</strong> a casa, a empresa e os investimentos podem ser carteiras diferentes, cada uma com contas, cartões e categorias próprios. Troque a carteira ativa no seletor do menu; nada se mistura entre elas.</Item>
           <Item><strong>Nada é criado sozinho:</strong> categorias, contas e orçamentos são cadastrados por vocês. A plataforma só gera o que vem de algo que vocês lançaram (por exemplo, as parcelas de uma compra).</Item>
           <Item><strong>Nada contado em dobro:</strong> a compra no cartão é o gasto; pagar a fatura é só o dinheiro saindo da conta. Transferir entre contas de vocês não é receita nem despesa.</Item>
           <Item><strong>Tudo se recalcula na hora,</strong> como numa planilha. Se a Ana lança algo no celular, a tela do Leo se atualiza sozinha.</Item>
@@ -42,9 +43,13 @@ export default function PaginaComoUsar() {
       <Secao n={2}>
         <p className="mb-3">Faça nesta ordem. Cada passo pode ser pulado e retomado depois; o Painel mostra o que ainda falta.</p>
         <Passos>
+          <Passo titulo="Perfil" href="/perfil">
+            Confira seu nome completo: é ele que aparece para os outros membros e nas compras de cartão.
+          </Passo>
           <Passo titulo="Membros" href="/configuracoes">
-            Quem criou a casa adiciona a outra pessoa pelo e-mail. Antes, ela precisa <strong>criar a própria conta</strong> no
-            login e, na tela de boas-vindas, <strong>não criar outra casa</strong>: só esperar ser adicionada e recarregar a página.
+            Um admin da carteira adiciona a outra pessoa pelo e-mail. Antes, ela precisa <strong>criar a própria conta</strong> no
+            login e, na tela de boas-vindas, <strong>não criar outra carteira</strong>: só esperar ser adicionada e recarregar a
+            página. Quem é admin pode tornar outra pessoa admin também.
           </Passo>
           <Passo titulo="Contas" href="/configuracoes/contas">
             Cadastre cada conta com o <strong>saldo de hoje</strong> e a data desse saldo: corrente, poupança, carteira e
