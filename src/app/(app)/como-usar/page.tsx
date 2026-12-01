@@ -180,6 +180,11 @@ export default function PaginaComoUsar() {
             Registre o pagamento com o botão <strong>Pagar</strong> na tela de Contas. A plataforma só sabe que foi pago quando
             há um lançamento ligado à conta naquele mês, e impede pagar duas vezes.
           </Pergunta>
+          <Pergunta texto="Esqueci minha senha.">
+            Na tela de login, toque em <strong>Esqueci minha senha</strong> e informe o e-mail. Abra o link recebido no
+            <strong> mesmo navegador</strong> e crie a senha nova: pelo menos 8 caracteres, com letra maiúscula, minúscula,
+            número e caractere especial. Logado, dá para trocar a senha no Perfil.
+          </Pergunta>
           <Pergunta texto="Posso mudar a minha cor?">
             Não. A cor de cada pessoa é fixa, para que o histórico das compras continue fazendo sentido.
           </Pergunta>

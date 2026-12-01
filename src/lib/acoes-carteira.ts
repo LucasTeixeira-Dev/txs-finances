@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CORES_PESSOA } from "@/components/ui";
 import { mensagemErro, type EstadoForm } from "@/lib/acoes";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
+import { validarSenha } from "@/lib/senha";
 import { getCarteiras, getCasa, getUsuario } from "@/lib/dados";
 import { createClient } from "@/lib/supabase/server";
 
@@ -124,20 +125,15 @@ export async function salvarNome(_estado: EstadoForm, formData: FormData): Promi
   return { ok: "Nome salvo!" };
 }
 
-const novaSenha = z
-  .object({
-    senha: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres.").max(72, "Senha muito longa."),
-    confirmar: z.string(),
-  })
-  .refine((d) => d.senha === d.confirmar, "As duas senhas não são iguais.");
-
 export async function trocarSenha(_estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
   await getUsuario();
-  const dados = novaSenha.safeParse({ senha: formData.get("senha") ?? "", confirmar: formData.get("confirmar") ?? "" });
-  if (!dados.success) return { erro: dados.error.issues[0]?.message };
+  const senha = String(formData.get("senha") ?? "");
+  const problema = validarSenha(senha);
+  if (problema) return { erro: problema };
+  if (senha !== String(formData.get("confirmar") ?? "")) return { erro: "As duas senhas não são iguais." };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: dados.data.senha });
+  const { error } = await supabase.auth.updateUser({ password: senha });
   if (error?.code === "same_password") return { erro: "A nova senha precisa ser diferente da atual." };
   if (error?.code === "weak_password") return { erro: "Senha fraca ou já vazada na internet. Escolha outra." };
   if (error) return { erro: "Não foi possível trocar a senha. Saia, entre de novo e tente outra vez." };
