@@ -133,6 +133,7 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 
 ### Auditoria
 - **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois. A tela **Configurações → Histórico** mostra isso por mês, em frases (ex.: "Ana alterou o lançamento "Mercado" · valor: R$ 100,00 → R$ 120,00"), com filtro por pessoa e por tipo de cadastro. O que o sistema faz sozinho (a fatura criada pela compra) e alterações sem campo visível ficam de fora.
+- **RF27** **Avisos de vencimento** dentro da plataforma (sem notificação no celular): sino no menu com o número de avisos, card no Painel e a página `/avisos`. Entram contas fixas e mensais não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento no mês, de 30 dias atrás até daqui 5 dias. Frases: "Sua conta Aluguel vence daqui 5 dias", "Sua fatura Nubank vence amanhã", "vence hoje", "venceu há 2 dias". Calculado na hora; nada é guardado, e pagar faz o aviso sumir.
 
 ---
 

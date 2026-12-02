@@ -195,6 +195,13 @@ export default function PaginaComoUsar() {
             quem fez, quando e o que mudou (ex.: valor de R$ 100,00 para R$ 120,00). Dá para filtrar por pessoa e por tipo de
             cadastro.
           </Pergunta>
+          <Pergunta texto="Como sei o que está para vencer?">
+            O <strong>sino</strong> no topo do menu mostra quantos vencimentos há nos próximos 5 dias (vermelho quando algo
+            vence hoje ou já venceu). O Painel também mostra os avisos, e a lista completa fica no sino: &ldquo;Sua conta
+            Aluguel vence daqui 5 dias&rdquo;, &ldquo;Sua fatura vence amanhã&rdquo;, &ldquo;vence hoje&rdquo;. Entram contas
+            não pagas, faturas em aberto e dívidas com dia de vencimento sem pagamento no mês. Pagou, o aviso some. Os avisos
+            aparecem quando você abre a plataforma; o celular não recebe notificação com o app fechado.
+          </Pergunta>
           <Pergunta texto="Uma compra caiu na fatura errada.">
             Ao editar a compra, ajuste &ldquo;Fatura da 1ª parcela (mês do vencimento)&rdquo;. Isso acontece quando o banco fecha a
             fatura num dia diferente do cadastrado.

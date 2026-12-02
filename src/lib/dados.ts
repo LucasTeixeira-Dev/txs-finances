@@ -1,10 +1,13 @@
 import "server-only";
 import type { ResumoPeriodoLinha } from "@/lib/graficos-dados";
+import { itensContas, itensDividas, itensFaturas, montarAvisos, DIAS_ANTES, DIAS_ATRASO, type Aviso } from "@/lib/avisos";
 import type { RegistroAuditoria } from "@/lib/historico";
 import type { Contagens } from "@/lib/primeiros-passos";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
+import { somarMeses } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -604,4 +607,49 @@ export async function getPrimeirosPassos(casaId: string): Promise<{ ocultosEm: s
     ocultosEm: (casa.data?.primeiros_passos_ocultos_em as string | null | undefined) ?? null,
     contagens: { membros, contas, cartoes, categorias, contasFixas, entradas, dividas, metas },
   };
+}
+
+// ---------------------------------------------------------------- avisos de vencimento
+
+/**
+ * Avisos de vencimento de hoje (sino do menu, Painel e /avisos): contas não pagas, faturas em aberto
+ * e dívidas sem pagamento no mês, de 30 dias atrás até daqui 5. `cache`: o sino e a página dividem a busca.
+ */
+export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Aviso[]> => {
+  const supabase = await createClient();
+  const atual = `${hoje.slice(0, 7)}-01`;
+  const meses = [somarMeses(atual, -1), atual, somarMeses(atual, 1)];
+  const de = somarDiasISO(hoje, -DIAS_ATRASO), ate = somarDiasISO(hoje, DIAS_ANTES);
+
+  const [contas, faturas, dividas, saldos, pagamentos] = await Promise.all([
+    Promise.all(meses.map((m) => supabase.rpc("fn_recorrencias_mes", { p_casa: casaId, p_mes: m }))),
+    supabase.from("vw_faturas").select("id, cartao, competencia, data_vencimento, falta_pagar")
+      .eq("casa_id", casaId).gte("data_vencimento", de).lte("data_vencimento", ate).gt("falta_pagar", 0),
+    supabase.from("dividas").select("id, credor, dia_vencimento, data_inicio, parcela_combinada")
+      .eq("casa_id", casaId).not("dia_vencimento", "is", null),
+    supabase.from("vw_saldo_dividas").select("id, quitada").eq("casa_id", casaId),
+    supabase.from("lancamentos").select("divida_id, competencia")
+      .eq("casa_id", casaId).eq("tipo", "pagamento_divida").eq("status", "efetivado")
+      .gte("competencia", meses[0]).lte("competencia", meses[2]),
+  ]);
+  if (contas.some((c) => c.error) || faturas.error || dividas.error || saldos.error || pagamentos.error) {
+    throw new Error("Não foi possível carregar os avisos de vencimento.");
+  }
+
+  const quitada = new Map(((saldos.data ?? []) as { id: string; quitada: boolean }[]).map((d) => [d.id, d.quitada]));
+  return montarAvisos([
+    ...itensContas(contas.flatMap((c) => (c.data ?? []) as Parameters<typeof itensContas>[0])),
+    ...itensFaturas((faturas.data ?? []) as Parameters<typeof itensFaturas>[0]),
+    ...itensDividas(
+      ((dividas.data ?? []) as Omit<Parameters<typeof itensDividas>[0][number], "quitada">[])
+        .map((d) => ({ ...d, quitada: quitada.get(d.id) ?? false })),
+      (pagamentos.data ?? []) as { divida_id: string; competencia: string }[],
+      meses,
+    ),
+  ], hoje);
+});
+
+function somarDiasISO(data: string, n: number): string {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
 }

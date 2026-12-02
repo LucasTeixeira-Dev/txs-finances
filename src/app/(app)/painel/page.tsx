@@ -2,15 +2,16 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ListaAvisos } from "@/components/avisos";
 import { ColunasMeses, ListaMedidores } from "@/components/graficos";
 import { Card, Carregando, Etiqueta, Linha } from "@/components/ui";
 import { ROTULO_FATURA, ROTULO_SITUACAO } from "@/lib/cadastros";
 import {
-  getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrevistosMes, getPrimeirosPassos,
+  getAvisos, getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrevistosMes, getPrimeirosPassos,
   getRecorrenciasMes, getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
 import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos } from "@/lib/graficos-dados";
-import { brl, competenciaDe, dataBR, mesParam, num, pct, somarMeses } from "@/lib/format";
+import { brl, competenciaDe, dataBR, hojeISO, mesParam, num, pct, somarMeses } from "@/lib/format";
 import { PASSOS, passoFeito, progresso } from "@/lib/primeiros-passos";
 import { SeletorMes } from "../seletor-mes";
 import { ocultarPrimeirosPassos } from "../primeiros-passos/actions";
@@ -33,7 +34,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, passos,
-    periodo, previstos] =
+    periodo, previstos, avisos] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
       getIndicadores(casa.id, competencia),
@@ -48,6 +49,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       getPrimeirosPassos(casa.id),
       getResumoPeriodo(casa.id, somarMeses(competencia, -5), competencia),
       getPrevistosMes(casa.id, competencia),
+      getAvisos(casa.id, hojeISO()),
     ]);
 
   const sobra = num(resumo?.sobra) ?? 0;
@@ -63,6 +65,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   return (
     <>
       <SeletorMes caminho="/painel" competencia={competencia} />
+
+      {/* Avisos de vencimento: sempre de hoje, qualquer que seja o mês escolhido */}
+      {avisos.length > 0 && (
+        <Card titulo={`Avisos de vencimento (${avisos.length})`}>
+          <ListaAvisos avisos={avisos.slice(0, 5)} />
+          {avisos.length > 5 && (
+            <Link href="/avisos" className="mt-2 inline-block text-sm text-emerald-700 underline dark:text-emerald-400">
+              Ver todos os {avisos.length} avisos →
+            </Link>
+          )}
+        </Card>
+      )}
 
       {mostrarPassos && (
         <Card titulo={`Primeiros passos · ${feitos} de ${total}`}>

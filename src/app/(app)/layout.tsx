@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui";
 import { getCarteiras, getCasa, getFotos, getPerfil } from "@/lib/dados";
 import { Navegacao } from "./navegacao";
 import { SeletorCarteira } from "./seletor-carteira";
+import { SinoAvisos } from "./sino-avisos";
 import { TempoReal } from "./tempo-real";
 
 /**
@@ -15,7 +16,12 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <aside className="border-b border-zinc-200 bg-white p-3 md:w-56 md:shrink-0 md:border-r md:border-b-0 dark:border-zinc-800 dark:bg-zinc-900">
-        <p className="mb-3 px-3 text-lg font-bold">TxS Finances</p>
+        <div className="mb-3 flex items-center justify-between gap-2 px-3">
+          <p className="text-lg font-bold">TxS Finances</p>
+          <Suspense fallback={null}>
+            <SinoAvisos />
+          </Suspense>
+        </div>
         <Navegacao />
         <Suspense fallback={null}>
           <Sessao />
