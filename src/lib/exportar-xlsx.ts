@@ -14,6 +14,7 @@ const FORMATO: Record<Coluna["tipo"], string | undefined> = {
   data: "dd/mm/yyyy",
   mes: "mm/yyyy",
   inteiro: "0",
+  decimal: "0.0",
   texto: undefined,
 };
 
@@ -27,6 +28,7 @@ function valorCelula(col: Coluna, valor: string | number | null): ExcelJS.CellVa
   switch (col.tipo) {
     case "moeda":
     case "inteiro":
+    case "decimal":
       return Number(valor);
     case "pct":
       return Number(valor) / 100; // o banco entrega 12.3 → 12,3%

@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { BotaoAcao, BotaoExcluir } from "@/components/formularios";
 import { Avatar, Card, Carregando, Etiqueta } from "@/components/ui";
 import { definirPapel, removerMembro } from "@/lib/acoes-carteira";
-import { getCasa, getFotos, getMembros, getUsuario } from "@/lib/dados";
+import { getCasa, getFotos, getMembros, getPeriodoDados, getUsuario } from "@/lib/dados";
+import { FILTROS, MAX_MESES } from "@/lib/exportacao";
+import { blocosDeMeses, mesAtual, mesParam, nomeMes } from "@/lib/format";
+import { ExcluirCarteira, type Download } from "./excluir-carteira";
 import { FormularioMembro } from "./formulario-membro";
 import { JanelaCadastro } from "@/components/janela";
 
@@ -23,6 +26,7 @@ async function Conteudo() {
   const fotos = await getFotos(membros.map((m) => m.avatar_path));
   const ehAdmin = casa.papel === "admin";
   const admins = membros.filter((m) => m.papel === "admin").length;
+  const downloads = ehAdmin ? await downloadsCompletos(casa.id) : [];
 
   return (
     <>
@@ -68,6 +72,22 @@ async function Conteudo() {
           a carteira sempre tem pelo menos um admin. Cada um muda o próprio nome no Perfil.
         </p>
       </Card>
+
+      {ehAdmin && (
+        <Card titulo="Excluir carteira">
+          <ExcluirCarteira nome={casa.nome} downloads={downloads} />
+        </Card>
+      )}
     </>
   );
+}
+
+/** Links da exportação completa (xlsx, todas as seções), em blocos de até 24 meses. */
+async function downloadsCompletos(casaId: string): Promise<Download[]> {
+  const periodo = await getPeriodoDados(casaId, mesAtual());
+  return blocosDeMeses(periodo.de, periodo.ate, MAX_MESES).map((b) => {
+    const params = new URLSearchParams({ de: mesParam(b.de), ate: mesParam(b.ate), formato: "xlsx" });
+    FILTROS.forEach((f) => params.append("f", f.id));
+    return { rotulo: b.de === b.ate ? nomeMes(b.de) : `${nomeMes(b.de)} a ${nomeMes(b.ate)}`, href: `/exportar/arquivo?${params}` };
+  });
 }

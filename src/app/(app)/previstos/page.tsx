@@ -48,8 +48,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/previstos"
         <Linha rotulo="Já gasto" valor={brl(soma("gasto"))} />
         <Linha rotulo="Ainda reservado" valor={brl(reservado)} destaque />
         <p className="mt-2 text-xs text-zinc-500">
-          O que ainda está reservado já sai da sobra do mês (Painel, Orçamento e Gastos mensais). Se uma caixinha estourar,
-          o excesso sai da sobra e ela recomeça do zero no mês seguinte.
+          O que ainda está reservado já desconta da sobra planejada e aparece em &ldquo;ainda falta sair&rdquo; (Painel,
+          Orçamento e Gastos mensais). Se uma caixinha estourar, o excesso sai da sobra e ela recomeça do zero no mês seguinte.
         </p>
       </Card>
 

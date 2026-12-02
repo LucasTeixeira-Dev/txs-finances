@@ -60,6 +60,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF02** Quem cria a casa vira admin e escolhe a própria cor.
 - **RF03** O admin adiciona o outro membro pelo e-mail, depois que a pessoa criar a conta, e define a cor dele. Duas pessoas da casa não podem ter a mesma cor.
 - **RF04** Cor e papel são **fixos**: ninguém altera pelo app.
+- **RF04b** O admin pode **excluir a carteira** (Configurações → Membros). Antes, a tela oferece baixar tudo em xlsx (todas as seções, todos os meses com dados, em arquivos de até 24 meses). Para confirmar, digita-se o nome da carteira. Apaga a carteira e tudo dela, inclusive o histórico de alterações (`fn_excluir_casa`); as contas de login continuam.
 
 ### Onboarding (cadastro inicial, tudo manual)
 - **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas fixas → entradas mensais → dívidas → metas. Cada passo pode ser pulado e retomado depois. A carteira nova abre direto no assistente (`/primeiros-passos`), que usa os mesmos formulários das telas. Um passo conta como feito quando tem pelo menos um cadastro (membros: duas pessoas). O Painel mostra o card enquanto falta algum passo, com **Continuar de onde parei** e **Não mostrar mais**; esconder vale para a carteira toda, em qualquer aparelho (`casas.primeiros_passos_ocultos_em`), e dá para mostrar de novo no próprio assistente.
@@ -245,7 +246,7 @@ Consumo do mês = despesas efetivadas na conta (exceto na conta livre) + **parce
 Total, quanto foi pela conta e quanto foi pelo cartão. Exemplo, Supermercado dez: 350 (Pix) + 100 (parcela) − 50 (estorno) = **400**, dos quais 50 pelo cartão.
 
 ### C12b · Uso dos cartões por pessoa
-Σ parcelas do mês por cartão e por quem usou, na cor da pessoa. Exemplo, dez: Inter/Ana **50** (100 − 50); Nubank/Leo **120**. É só informativo: o pote continua único.
+Σ parcelas do mês por cartão e por quem usou, na cor da pessoa. Exemplo, dez: Inter/Ana **50** (100 − 50, **1 compra**: o estorno abate o valor, mas não conta como compra); Nubank/Leo **120**. É só informativo: o pote continua único.
 
 ### C13 · Caixa do mês (o que realmente saiu da conta)
 `sobra de caixa = renda − despesas na conta − faturas pagas − dívidas pagas − aportes líquidos em metas − investido líquido − dinheiro livre líquido`

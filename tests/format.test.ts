@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  brl, competenciaDe, dataBR, dataSugerida, lerValorBR, mesAtual, mesDaData, mesDeCampo, nomeMes, num, pct, somarMeses, valorParaCampo,
+  blocosDeMeses, brl, competenciaDe, dataBR, dataSugerida, lerValorBR, mesAtual, mesDaData, mesDeCampo, nomeMes, num, pct, somarMeses, valorParaCampo,
 } from "../src/lib/format";
 
 describe("format", () => {
@@ -74,5 +74,16 @@ describe("format", () => {
     expect(somarMeses("2027-01-01", -1)).toBe("2026-12-01");
     expect(nomeMes("2026-12-01")).toBe("Dez 2026");
     expect(dataBR("2026-12-15")).toBe("15/12/2026");
+  });
+});
+
+describe("blocosDeMeses (baixar tudo antes de excluir)", () => {
+  it("um bloco quando cabe; vários de até N meses quando não cabe", () => {
+    expect(blocosDeMeses("2026-12-01", "2026-12-01", 24)).toEqual([{ de: "2026-12-01", ate: "2026-12-01" }]);
+    expect(blocosDeMeses("2025-01-01", "2026-12-01", 24)).toEqual([{ de: "2025-01-01", ate: "2026-12-01" }]);
+    expect(blocosDeMeses("2025-01-01", "2027-01-01", 24)).toEqual([
+      { de: "2025-01-01", ate: "2026-12-01" },
+      { de: "2027-01-01", ate: "2027-01-01" },
+    ]);
   });
 });

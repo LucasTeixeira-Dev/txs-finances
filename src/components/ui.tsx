@@ -35,8 +35,9 @@ export function Campo({ rotulo, id, ...props }: ComponentProps<"input"> & { rotu
   );
 }
 
+/** :read-only só em input/textarea: o <select> também casa com :read-only e ficava cinza, parecendo desativado. */
 export const estiloEntrada =
-  "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 read-only:bg-zinc-100 read-only:text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:read-only:bg-zinc-800";
+  "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 [&:is(input,textarea):read-only]:bg-zinc-100 [&:is(input,textarea):read-only]:text-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:[&:is(input,textarea):read-only]:bg-zinc-800";
 
 export function Selecao({ rotulo, id, children, ...props }: ComponentProps<"select"> & { rotulo: string; id: string }) {
   return (

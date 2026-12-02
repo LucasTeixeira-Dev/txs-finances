@@ -40,6 +40,9 @@ export function ListaMedidores({ itens, vazio }: { itens: Medidor[]; vazio: stri
 
 /** Colunas agrupadas: renda × saídas por mês, uma escala só, com a tabela logo abaixo. */
 export function ColunasMeses({ meses }: { meses: MesColunas[] }) {
+  if (!meses.some((m) => m.renda !== 0 || m.saidas !== 0)) {
+    return <p className="text-sm text-zinc-500">Ainda não há renda nem saídas nestes meses.</p>;
+  }
   const { topo, marcas } = escala(Math.max(0, ...meses.flatMap((m) => [m.renda, m.saidas])));
   const altura = (v: number) => `${(Math.max(0, v) / topo) * 100}%`;
   return (

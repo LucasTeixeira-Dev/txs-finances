@@ -89,6 +89,16 @@ export function somarMeses(competencia: string, meses: number): string {
 }
 
 /** "2026-12-01" → "Dez 2026" */
+/** Divide de..ate (competências "AAAA-MM-01") em blocos de até `max` meses, na ordem. */
+export function blocosDeMeses(de: string, ate: string, max: number): { de: string; ate: string }[] {
+  const blocos: { de: string; ate: string }[] = [];
+  for (let inicio = de; inicio <= ate; inicio = somarMeses(inicio, max)) {
+    const fim = somarMeses(inicio, max - 1);
+    blocos.push({ de: inicio, ate: fim < ate ? fim : ate });
+  }
+  return blocos;
+}
+
 export function nomeMes(competencia: string): string {
   const [a, m] = competencia.split("-").map(Number);
   return `${MESES[m - 1]} ${a}`;

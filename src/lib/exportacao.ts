@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ROTULO_FATURA, ROTULO_ORCAMENTO } from "@/lib/cadastros";
 import type { GastoCategoria, PrevistoMes, UsoPessoa } from "@/lib/dados";
 import { nomeMes, somarMeses } from "@/lib/format";
+import { emLotes } from "@/lib/lotes";
 import { desenharColunas, desenharMedidores, type Desenho } from "@/lib/graficos";
 import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos, type ResumoPeriodoLinha } from "@/lib/graficos-dados";
 
@@ -26,7 +27,7 @@ export const FILTROS = [
 export type Filtro = (typeof FILTROS)[number]["id"];
 export const MAX_MESES = 24;
 
-export type TipoColuna = "texto" | "moeda" | "data" | "mes" | "pct" | "inteiro";
+export type TipoColuna = "texto" | "moeda" | "data" | "mes" | "pct" | "inteiro" | "decimal";
 export type Coluna = { chave: string; rotulo: string; tipo: TipoColuna; largura?: number };
 export type Linha = Record<string, string | number | null>;
 export type Tabela = {
@@ -64,6 +65,9 @@ function movimentos(lista: Movimento[], grupo: string): Linha[] {
   }));
 }
 
+/** Consultas por mês, 4 por vez: o banco do plano grátis cancela o que passa de 8 s, e 24 meses × 3 funções juntas travavam. */
+const LOTE = 4;
+
 /** Meses do período, do inicial ao final ("AAAA-MM-01"). */
 export function mesesDoPeriodo(de: string, ate: string): string[] {
   const meses: string[] = [];
@@ -84,10 +88,8 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
   const secoes: Secao[] = [];
 
   if (quer("resumo")) {
-    const [resumo, ...indicadores] = await Promise.all([
-      supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate }),
-      ...meses.map((m) => supabase.rpc("fn_indicadores", { p_casa: casaId, p_mes: m })),
-    ]);
+    const resumo = await supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate });
+    const indicadores = await emLotes(meses, LOTE, (m) => supabase.rpc("fn_indicadores", { p_casa: casaId, p_mes: m }));
     erro(resumo); indicadores.forEach(erro);
     const linhas = ((resumo.data ?? []) as Record<string, unknown>[])
       .sort((a, b) => (a.competencia === null ? 1 : b.competencia === null ? -1 : String(a.competencia).localeCompare(String(b.competencia))))
@@ -131,7 +133,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
             { chave: "comprometimento_credito", rotulo: "Renda no cartão", tipo: "pct" },
             { chave: "comprometimento_fixas", rotulo: "Renda em contas fixas", tipo: "pct" },
             { chave: "pct_essencial", rotulo: "Consumo essencial", tipo: "pct" },
-            { chave: "reserva_meses", rotulo: "Reserva (meses)", tipo: "inteiro" },
+            { chave: "reserva_meses", rotulo: "Reserva (meses)", tipo: "decimal" },
           ],
         },
       ],
@@ -217,7 +219,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
 
   if (quer("dividas")) {
     const posicao = await supabase.from("vw_saldo_dividas")
-      .select("credor, valor_original, acrescimos, total_pago, saldo, pct_quitado, parcela_combinada, porMescom_juros").eq("casa_id", casaId).order("credor");
+      .select("credor, valor_original, acrescimos, total_pago, saldo, pct_quitado, parcela_combinada, meses_com_juros").eq("casa_id", casaId).order("credor");
     erro(posicao);
     secoes.push({
       id: "dividas", titulo: "Dívidas",
@@ -227,7 +229,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
           subtitulo: "Posição atual",
           linhas: (posicao.data ?? []).map((d) => ({
             credor: d.credor, valor_original: n(d.valor_original), acrescimos: n(d.acrescimos), total_pago: n(d.total_pago),
-            saldo: n(d.saldo), pct_quitado: n(d.pct_quitado), parcela_combinada: n(d.parcela_combinada), porMescom_juros: d.porMescom_juros,
+            saldo: n(d.saldo), pct_quitado: n(d.pct_quitado), parcela_combinada: n(d.parcela_combinada), meses_com_juros: d.meses_com_juros,
           })),
           colunas: [
             { chave: "credor", rotulo: "Credor", tipo: "texto", largura: 20 },
@@ -237,7 +239,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
             { chave: "saldo", rotulo: "Saldo", tipo: "moeda" },
             { chave: "pct_quitado", rotulo: "% quitado", tipo: "pct" },
             { chave: "parcela_combinada", rotulo: "Parcela", tipo: "moeda" },
-            { chave: "porMescom_juros", rotulo: "Meses restantes", tipo: "inteiro" },
+            { chave: "meses_com_juros", rotulo: "Meses restantes", tipo: "inteiro" },
           ],
         },
       ],
@@ -277,7 +279,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
   }
 
   if (quer("orcamento")) {
-    const porMes = await Promise.all(meses.map((m) => supabase.rpc("fn_orcamento_mes", { p_casa: casaId, p_mes: m }).then((r) => ({ m, r }))));
+    const porMes = await emLotes(meses, LOTE, (m) => supabase.rpc("fn_orcamento_mes", { p_casa: casaId, p_mes: m }).then((r) => ({ m, r })));
     porMes.forEach(({ r }) => erro(r));
     const BLOCO: Record<string, string> = { receitas: "Receitas", consumo: "Consumo", dividas: "Dívidas", metas: "Metas", livre: "Dinheiro livre" };
     secoes.push({
@@ -309,13 +311,13 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
 
 /** Gráficos do período: as mesmas funções do Painel, somadas no período (previstos: o último mês). */
 async function secaoGraficos(supabase: Awaited<ReturnType<typeof createClient>>, casaId: string, de: string, ate: string, meses: string[]): Promise<Secao> {
-  const [resumo, uso, previstos, ...gastosMes] = await Promise.all([
+  const [resumo, uso, previstos] = await Promise.all([
     supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate }),
     supabase.from("vw_cartao_pessoa").select("cartao_id, cartao, responsavel_id, nome, cor, valor, compras")
       .eq("casa_id", casaId).gte("competencia", de).lte("competencia", ate),
     supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: ate }),
-    ...meses.map((m) => supabase.rpc("fn_gastos_mes", { p_casa: casaId, p_mes: m })),
   ]);
+  const gastosMes = await emLotes(meses, LOTE, (m) => supabase.rpc("fn_gastos_mes", { p_casa: casaId, p_mes: m }));
   if (resumo.error || uso.error || gastosMes.some((g) => g.error)) throw new Error("Não foi possível montar os gráficos.");
 
   // Despesas por categoria somadas no período (gasto e planejado de cada mês)

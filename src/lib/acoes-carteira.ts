@@ -72,6 +72,29 @@ export async function trocarCarteira(formData: FormData): Promise<void> {
   redirect("/painel");
 }
 
+/**
+ * Admin exclui a carteira ativa inteira (fn_excluir_casa confere admin e o nome digitado).
+ * Depois vai para outra carteira dele; se não sobrar nenhuma, o getCasa leva ao cadastro inicial.
+ */
+export async function excluirCarteira(_estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
+  const casa = await getCasa(); // revalida a sessão aqui dentro
+  if (casa.papel !== "admin") return { erro: "Só um admin da carteira pode excluí-la." };
+  const digitado = String(formData.get("nome") ?? "");
+  if (digitado.trim() !== casa.nome.trim()) {
+    return { erro: "Digite o nome da carteira exatamente como aparece para confirmar.", valores: { nome: digitado } };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fn_excluir_casa", { p_casa: casa.id, p_nome: digitado });
+  if (error) return { erro: mensagemErro(error, "Não foi possível excluir a carteira."), valores: { nome: digitado } };
+
+  const outra = (await getCarteiras())[0];
+  if (outra) await ativar(outra.id);
+  else (await cookies()).delete(COOKIE_CARTEIRA);
+  revalidatePath("/", "layout");
+  redirect("/painel");
+}
+
 const PAPEIS = ["admin", "membro"] as const;
 
 /** Admin promove ou rebaixa alguém. O banco impede que a carteira fique sem admin. */

@@ -8,6 +8,7 @@ const { gerarXlsx } = await import("../src/lib/exportar-xlsx");
 const { gerarPdf } = await import("../src/lib/exportar-pdf");
 import type { Secao } from "../src/lib/exportacao";
 import { desenharColunas, desenharMedidores, medidores } from "../src/lib/graficos";
+import { emLotes } from "../src/lib/lotes";
 
 // Dados fictícios (Ana/Leo), no formato que montarExportacao entrega
 const secoes: Secao[] = [
@@ -19,11 +20,12 @@ const secoes: Secao[] = [
         { chave: "competencia", rotulo: "Mês", tipo: "mes" },
         { chave: "renda", rotulo: "Renda", tipo: "moeda" },
         { chave: "taxa", rotulo: "Taxa", tipo: "pct" },
+        { chave: "reserva", rotulo: "Reserva (meses)", tipo: "decimal" },
       ],
       linhas: [
-        { competencia: "2026-11-01", renda: 16000, taxa: 12.5 },
-        { competencia: "2026-12-01", renda: 16800, taxa: null },
-        { competencia: "TOTAL", renda: 32800, taxa: null },
+        { competencia: "2026-11-01", renda: 16000, taxa: 12.5, reserva: 0.4 },
+        { competencia: "2026-12-01", renda: 16800, taxa: null, reserva: null },
+        { competencia: "TOTAL", renda: 32800, taxa: null, reserva: null },
       ],
     }],
   },
@@ -46,6 +48,20 @@ const secoes: Secao[] = [
   { id: "livre", titulo: "Dinheiro livre", tabelas: [{ colunas: [{ chave: "valor", rotulo: "Valor", tipo: "moeda" }], linhas: [] }] },
 ];
 
+describe("emLotes", () => {
+  it("roda no máximo N por vez e mantém a ordem", async () => {
+    let ativos = 0, pico = 0;
+    const r = await emLotes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 4, async (x) => {
+      ativos++; pico = Math.max(pico, ativos);
+      await new Promise((ok) => setTimeout(ok, 11 - x));
+      ativos--;
+      return x * 10;
+    });
+    expect(r).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    expect(pico).toBe(4);
+  });
+});
+
 describe("exportação xlsx", () => {
   it("cria uma aba por filtro, com valores numéricos e o total", async () => {
     const buffer = await gerarXlsx(secoes, "Nov 2026 a Dez 2026", "01/12/2026 10:00");
@@ -58,6 +74,9 @@ describe("exportação xlsx", () => {
     expect(resumo.getCell("A2").value).toBe("Período: Nov 2026 a Dez 2026");
     // linha 5 = subtítulo, 6 = cabeçalho, 7 = nov/26
     expect(resumo.getCell("B7").value).toBe(16000);
+    // reserva em meses não pode virar inteiro (0,4 aparecia como 0)
+    expect(resumo.getCell("D7").value).toBe(0.4);
+    expect(resumo.getCell("D7").numFmt).toBe("0.0");
     expect(resumo.getCell("B7").numFmt).toContain("R$");
     expect(resumo.getCell("C7").value).toBeCloseTo(0.125); // 12,5% como número
     expect(resumo.getCell("A7").value).toBeInstanceOf(Date);

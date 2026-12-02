@@ -7,7 +7,7 @@ import { ABAS } from "./menu";
 export function Navegacao() {
   const caminho = usePathname();
   return (
-    <nav aria-label="Abas" className="flex gap-1 overflow-x-auto md:flex-col">
+    <nav aria-label="Abas" className="sem-barra flex gap-1 overflow-x-auto md:flex-col">
       {ABAS.map((aba) => {
         const ativa = caminho === aba.href || caminho.startsWith(`${aba.href}/`);
         return (

@@ -5,6 +5,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Faixas de abas que rolam para o lado: rolam, mas sem barra (no Windows ela aparecia grossa e branca) */
+@utility sem-barra {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }

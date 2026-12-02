@@ -116,7 +116,7 @@ function rotuloTipo(tabela: string, v: string): string {
   if (tabela === "lancamentos") return ROTULO_LANCAMENTO[v as TipoLancamento] ?? v;
   if (tabela === "contas") return TIPOS_CONTA.find((t) => t.valor === v)?.rotulo ?? v;
   if (tabela === "movimentos_divida") return ROTULO_HISTORICO_DIVIDA[v as keyof typeof ROTULO_HISTORICO_DIVIDA] ?? v;
-  return v === "receita" ? "receita" : v === "despesa" ? "despesa" : v;
+  return v === "receita" ? "Receita" : v === "despesa" ? "Despesa" : v; // igual aos lançamentos
 }
 
 /** Valor de um campo, pronto para ler. */

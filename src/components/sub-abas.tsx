@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 export function SubAbas({ abas, rotulo }: { abas: readonly { href: string; rotulo: string }[]; rotulo: string }) {
   const caminho = usePathname();
   return (
-    <nav aria-label={rotulo} className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+    <nav aria-label={rotulo} className="sem-barra flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
       {abas.map((aba) => {
         const ativa = caminho === aba.href;
         return (

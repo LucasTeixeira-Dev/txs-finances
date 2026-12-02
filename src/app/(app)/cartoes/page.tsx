@@ -185,10 +185,13 @@ function ItemParcela({ p, ctx }: { p: Parcela; ctx: Ctx }) {
           </span>
           <span className="text-zinc-500">
             {dataBR(p.data_compra)} · {p.categoria}
-            {p.num_parcelas > 1 && ` · total ${brl(p.valor_total)} · faltam ${p.parcelas_restantes_depois} depois desta`}
+            {p.num_parcelas > 1 && ` · total ${brl(p.valor_total)} · ${p.parcelas_restantes_depois === 1 ? "falta 1" : `faltam ${p.parcelas_restantes_depois}`} depois desta`}
           </span>
         </span>
-        <span className="shrink-0 font-semibold tabular-nums">{brl(p.valor)}</span>
+        {/* estorno: crédito na fatura, com o mesmo "−" das outras telas */}
+        <span className={`shrink-0 font-semibold tabular-nums ${negativo ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+          {negativo ? `− ${brl(Math.abs(num(p.valor) ?? 0))}` : brl(p.valor)}
+        </span>
       </div>
       {compra && (
         <div className="flex flex-col items-start gap-2">

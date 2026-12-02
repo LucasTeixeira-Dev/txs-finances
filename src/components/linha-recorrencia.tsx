@@ -54,7 +54,7 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
         <span className="flex flex-wrap items-center gap-2 font-medium">
           {r.descricao}
           <Etiqueta>{ROTULO_SITUACAO[r.situacao]}</Etiqueta>
-          {r.situacao === "atrasada" && <span className="text-xs text-red-700 dark:text-red-400">venceu em {dataBR(r.vencimento)}</span>}
+          {r.situacao === "atrasada" && <span className="text-xs text-red-700 dark:text-red-400">{receita ? "devia ter entrado em" : "venceu em"} {dataBR(r.vencimento)}</span>}
         </span>
         <span className="text-zinc-500">
           {ctx.nomes.categoria.get(r.categoria_id) ?? "—"} · {receita ? "entra" : "vence"} dia {dataBR(r.vencimento)} · {onde}

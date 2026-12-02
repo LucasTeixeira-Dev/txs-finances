@@ -99,6 +99,20 @@ export async function getCasa(): Promise<Casa> {
   return casa;
 }
 
+/**
+ * Primeiro e último mês com dados na carteira (lançamentos, faturas e orçamento), incluindo o mês atual.
+ * Usado no "baixar tudo antes de excluir".
+ */
+export async function getPeriodoDados(casaId: string, atual: string): Promise<{ de: string; ate: string }> {
+  const supabase = await createClient();
+  const pontas = await Promise.all((["lancamentos", "faturas", "orcamento_itens"] as const).flatMap((tabela) =>
+    [true, false].map((asc) => supabase.from(tabela).select("competencia").eq("casa_id", casaId)
+      .order("competencia", { ascending: asc }).limit(1).maybeSingle())));
+  if (pontas.some((r) => r.error)) throw new Error("Não foi possível ver o período dos dados.");
+  const meses = [atual, ...pontas.map((r) => (r.data as { competencia: string } | null)?.competencia).filter((m): m is string => Boolean(m))].sort();
+  return { de: meses[0], ate: meses.at(-1)! };
+}
+
 export type Perfil = { id: string; nome: string; email: string | null; avatar_path: string | null };
 
 /** Perfil do usuário logado (nome e e-mail). */

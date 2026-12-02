@@ -189,7 +189,10 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
             Organizam os gastos e as receitas (ex.: Mercado, Moradia, Pets, Salário). Dá para criar subcategorias dentro de
             uma principal (ex.: Pets → Ração). Comece pelas principais; o resto pode vir com o uso.
           </>}
-          itens={principais.map((c) => ({ nome: `${c.nome} (${c.tipo})` }))}
+          itens={principais.map((c) => {
+            const subs = categorias.filter((s) => s.pai_id === c.id && s.ativa).map((s) => s.nome);
+            return { nome: `${c.nome} (${c.tipo})${subs.length ? ` › ${subs.join(", ")}` : ""}` };
+          })}
           href="/configuracoes/categorias"
         >
           <JanelaCadastro rotulo="Nova categoria">

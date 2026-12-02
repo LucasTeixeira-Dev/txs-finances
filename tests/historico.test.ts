@@ -68,6 +68,7 @@ describe("descreverRegistro (RF26)", () => {
 
     const conta = descreverRegistro(registro({ tabela: "recorrencias", acao: "INSERT", depois: { descricao: "Aluguel", tipo: "despesa", natureza: "fixa" } }), nomes);
     expect(conta?.frase).toBe("criou a conta fixa “Aluguel”");
+    expect(conta?.detalhes).toContain("tipo: Despesa"); // mesma grafia dos lançamentos
     const entrada = descreverRegistro(registro({ tabela: "recorrencias", acao: "INSERT", depois: { descricao: "Salário", tipo: "receita", natureza: "fixa" } }), nomes);
     expect(entrada?.frase).toBe("criou a entrada mensal “Salário”");
 

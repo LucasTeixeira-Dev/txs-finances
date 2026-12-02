@@ -20,13 +20,14 @@ const estilos = StyleSheet.create({
   rodape: { position: "absolute", bottom: 14, left: 28, right: 28, fontSize: 7, color: "#a1a1aa", textAlign: "center" },
 });
 
-const NUMERICOS = new Set<Coluna["tipo"]>(["moeda", "pct", "inteiro"]);
+const NUMERICOS = new Set<Coluna["tipo"]>(["moeda", "pct", "inteiro", "decimal"]);
 
 function texto(col: Coluna, valor: string | number | null): string {
   if (valor === null || valor === undefined || valor === "") return "—";
   switch (col.tipo) {
     case "moeda": return brl(valor);
     case "pct": return pct(valor);
+    case "decimal": return Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     case "data": return dataBR(String(valor));
     case "mes": return /^\d{4}-\d{2}/.test(String(valor)) ? nomeMes(String(valor)) : String(valor);
     default: return String(valor);

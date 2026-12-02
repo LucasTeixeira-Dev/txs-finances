@@ -31,12 +31,18 @@ export async function GET(request: NextRequest) {
   if (formato !== "xlsx" && formato !== "pdf") return voltar("Escolha o formato: xlsx ou pdf.");
   if (filtros.length === 0) return voltar("Marque pelo menos um item para exportar.");
 
-  const secoes = await montarExportacao(casa.id, de, ate, filtros);
   const periodo = de === ate ? nomeMes(de) : `${nomeMes(de)} a ${nomeMes(ate)}`;
   const geradoEm = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, dateStyle: "short", timeStyle: "short" }).format(new Date());
   const nome = `txs-finances_${mesParam(de)}${de === ate ? "" : `_a_${mesParam(ate)}`}.${formato}`;
 
-  const arquivo = formato === "xlsx" ? await gerarXlsx(secoes, periodo, geradoEm) : await gerarPdf(secoes, periodo, geradoEm);
+  let arquivo: Buffer;
+  try {
+    const secoes = await montarExportacao(casa.id, de, ate, filtros);
+    arquivo = formato === "xlsx" ? await gerarXlsx(secoes, periodo, geradoEm) : await gerarPdf(secoes, periodo, geradoEm);
+  } catch (e) {
+    console.error("exportar:", e);
+    return voltar("Não foi possível gerar o arquivo agora. Tente de novo ou escolha um período menor.");
+  }
   return new Response(new Uint8Array(arquivo), {
     headers: {
       "Content-Type": formato === "xlsx"

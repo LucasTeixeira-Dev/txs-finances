@@ -192,6 +192,7 @@ select ok('Supermercado via cartão', via_cartao, 50.00) from vw_gastos_categori
 select ok('cartão Inter dez, Ana (100 - 50)', valor, 50.00) from vw_cartao_pessoa where nome = 'ana' and competencia = '2026-12-01';
 select ok('cartão Nubank dez, Leo', valor, 120.00) from vw_cartao_pessoa where nome = 'leo' and competencia = '2026-12-01';
 select ok('cor Ana no cartão', cor, '#DB2777') from vw_cartao_pessoa where nome = 'ana' and competencia = '2026-12-01';
+select ok('estorno não conta como compra (Ana dez: 1 compra, valor líquido 50)', compras, 1::bigint) from vw_cartao_pessoa where nome = 'ana' and competencia = '2026-12-01';
 
 \echo '=== C16 orçamento'
 select ok('Moradia planejado vem da conta fixa', planejado, 1832.11) from fn_orcamento_mes(:'casa', '2026-12-01') where nome = 'Moradia';
@@ -597,3 +598,24 @@ select ok('Leo vê o card escondido também', (select primeiros_passos_ocultos_e
 select fn_ocultar_primeiros_passos(:'casa', false) \g /dev/null
 select ok('mostrar de novo', (select primeiros_passos_ocultos_em from casas where id = :'casa'), null::timestamptz);
 select ok('fn_ocultar_primeiros_passos: anon não executa', has_function_privilege('anon', 'fn_ocultar_primeiros_passos(uuid, boolean)', 'execute'), false);
+
+\echo '=== Excluir carteira: só admin, com o nome certo, e não sobra nada (nem o histórico)'
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select bloqueia('Ana (membro) não exclui a carteira', format('select fn_excluir_casa(%L, %L)', :'casa', 'Casa de teste'));
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select bloqueia('nome errado não exclui', format('select fn_excluir_casa(%L, %L)', :'casa', 'Casa de test'));
+select ok('nome errado: a carteira continua', (select count(*) from casas where id = :'casa'), 1::bigint);
+select bloqueia('Leo não exclui a carteira de outra pessoa', format('select fn_excluir_casa(%L, %L)', gen_random_uuid(), 'Casa de teste'));
+select bloqueia('não dá para apagar direto na tabela', format('delete from casas where id = %L', :'casa'));
+select count(*) as lanc_casa2 from lancamentos where casa_id = :'casa2' \gset
+select fn_excluir_casa(:'casa', '  Casa de teste ') \g /dev/null
+reset role;
+select ok('carteira apagada', (select count(*) from casas where id = :'casa'), 0::bigint);
+select ok('nada da carteira sobra', (select (select count(*) from lancamentos where casa_id = :'casa') + (select count(*) from compras_cartao where casa_id = :'casa')
+  + (select count(*) from faturas where casa_id = :'casa') + (select count(*) from contas where casa_id = :'casa') + (select count(*) from dividas where casa_id = :'casa')
+  + (select count(*) from metas where casa_id = :'casa') + (select count(*) from membros where casa_id = :'casa') + (select count(*) from previstos where casa_id = :'casa')
+  + (select count(*) from orcamento_itens where casa_id = :'casa') + (select count(*) from recorrencias where casa_id = :'casa')), 0::bigint);
+select ok('histórico da carteira apagado também', (select count(*) from audit_log where casa_id = :'casa'), 0::bigint);
+select ok('a outra carteira do Leo continua igual', (select count(*) from lancamentos where casa_id = :'casa2'), :'lanc_casa2'::bigint);
+select ok('as pessoas continuam com conta', (select count(*) from perfis where id in (:'L', :'B')), 2::bigint);
+select ok('fn_excluir_casa: anon não executa', has_function_privilege('anon', 'fn_excluir_casa(uuid, text)', 'execute'), false);
