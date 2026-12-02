@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Rotas que não exigem login. */
-const ROTAS_PUBLICAS = ["/login", "/auth"];
+// /api/manter-ativo: o cron da Vercel não tem login; a rota se protege com o CRON_SECRET.
+const ROTAS_PUBLICAS = ["/login", "/auth", "/api/manter-ativo"];
 
 /**
  * Renova a sessão do Supabase a cada navegação e manda para /login quem não está logado.

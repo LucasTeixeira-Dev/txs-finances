@@ -478,3 +478,10 @@ select ok('nada foi apagado (principal e as 2 subcategorias ficam)',
   (select count(*) from categorias where casa_id = :'casa2' and nome in ('Carro', 'Combustível', 'Seguro')), 3::bigint);
 delete from categorias where nome = 'Combustível' and casa_id = :'casa2';
 select ok('subcategoria sem uso sai sozinha', (select count(*) from categorias where casa_id = :'casa2' and pai_id = :'c_car'), 1::bigint);
+
+\echo '=== Keep-alive: migration manter_ativo'
+select ok('fn_ping devolve a hora do banco', fn_ping() is not null, true);
+select ok('fn_ping: anon executa (é o toque diário do cron)', has_function_privilege('anon', 'fn_ping()', 'execute'), true);
+select ok('fn_ping roda como quem chama (sem security definer)', (select prosecdef from pg_proc where proname = 'fn_ping'), false);
+select ok('anon continua sem acesso a tabelas', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')), 0::bigint);
