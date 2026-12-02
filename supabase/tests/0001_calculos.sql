@@ -619,3 +619,11 @@ select ok('histórico da carteira apagado também', (select count(*) from audit_
 select ok('a outra carteira do Leo continua igual', (select count(*) from lancamentos where casa_id = :'casa2'), :'lanc_casa2'::bigint);
 select ok('as pessoas continuam com conta', (select count(*) from perfis where id in (:'L', :'B')), 2::bigint);
 select ok('fn_excluir_casa: anon não executa', has_function_privilege('anon', 'fn_excluir_casa(uuid, text)', 'execute'), false);
+
+\echo '=== Privilégios mínimos: sem TRUNCATE/TRIGGER/REFERENCES para a API (hoje e em tabelas novas)'
+select ok('nenhuma tabela com truncate/trigger/references para anon ou authenticated', (select count(*) from information_schema.role_table_grants
+  where table_schema = 'public' and grantee in ('anon', 'authenticated') and privilege_type in ('TRUNCATE', 'TRIGGER', 'REFERENCES')), 0::bigint);
+create table public.tmp_privilegios (id int);
+select ok('tabela nova também nasce sem truncate', has_table_privilege('authenticated', 'public.tmp_privilegios', 'TRUNCATE')
+  or has_table_privilege('anon', 'public.tmp_privilegios', 'TRUNCATE'), false);
+drop table public.tmp_privilegios;

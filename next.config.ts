@@ -1,6 +1,23 @@
 import type { NextConfig } from "next";
 
+/**
+ * Cabeçalhos de segurança em todas as páginas.
+ * - frame-ancestors / X-Frame-Options: ninguém abre o app dentro de um iframe de outro site (clickjacking).
+ * - base-uri, object-src, form-action: fecham truques comuns de injeção sem mexer nos scripts do Next.
+ * - Permissions-Policy: câmera, microfone e localização desligados. A biometria (passkey) não é afetada.
+ */
+const CABECALHOS_SEGURANCA = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: CABECALHOS_SEGURANCA }];
+  },
   /* config options here */
   // Só no `next dev`: libera abrir pelo IP da rede local (ex.: testar no celular em http://192.168.x.x:3000).
   // Sem isso, o Next bloqueia os scripts de dev e a página fica sem interação.

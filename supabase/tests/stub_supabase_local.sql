@@ -13,6 +13,9 @@ grant execute on function auth.uid() to authenticated;
 -- Como no Supabase atual: os papéis usam o schema, mas as tabelas NÃO nascem com permissão.
 -- Cada migration dá o GRANT explícito (veja 20261130215308_permissoes.sql).
 grant usage on schema public to authenticated, anon;
+-- Igual ao padrão do Supabase: tabelas novas já nascem com references/trigger/truncate para os papéis da API
+-- (a migration privilegios_minimos retira; assim o teste local prova a retirada)
+alter default privileges in schema public grant references, trigger, truncate on tables to anon, authenticated;
 
 -- Storage: só o necessário para testar as políticas do bucket de avatares.
 -- foldername() igual à do Supabase: as pastas do caminho, sem o nome do arquivo.
