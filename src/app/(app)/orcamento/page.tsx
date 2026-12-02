@@ -11,6 +11,7 @@ import {
 } from "@/lib/dados";
 import { brl, competenciaDe, nomeMes, num, pct, somarMeses } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -58,6 +59,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/orcamento"
     <>
       <SeletorMes caminho="/orcamento" competencia={competencia} />
 
+
+      <JanelaCadastro rotulo="Planejar item" titulo="Planejar outro item">
+        <FormularioItemValor
+          acao={planejarItem.bind(null, competencia)}
+          grupos={grupos}
+          rotuloItem="Item"
+          rotuloValor="Planejado do mês (R$)"
+          botao="Planejar"
+        />
+      </JanelaCadastro>
+
       <Card titulo="Planejado × realizado do mês">
         <div className="grid gap-x-8 sm:grid-cols-2">
           <div>
@@ -100,15 +112,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/orcamento"
         );
       })}
 
-      <Card titulo="Planejar outro item">
-        <FormularioItemValor
-          acao={planejarItem.bind(null, competencia)}
-          grupos={grupos}
-          rotuloItem="Item"
-          rotuloValor="Planejado do mês (R$)"
-          botao="Planejar"
-        />
-      </Card>
     </>
   );
 }

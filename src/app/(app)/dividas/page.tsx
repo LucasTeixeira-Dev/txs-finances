@@ -9,6 +9,7 @@ import { getCasa, getContas, getDividas, getHistoricoDividas, getSaldoDividas, t
 import { brl, dataBR, hojeISO, num, pct, valorParaCampo } from "@/lib/format";
 import { excluirDivida, excluirMovimento, pagarDivida, registrarMovimento } from "./actions";
 import { FormularioDivida, FormularioMovimento } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Dívidas" };
 
@@ -36,15 +37,16 @@ async function Conteudo() {
 
   return (
     <>
+
+      <JanelaCadastro rotulo="Nova dívida">
+        <FormularioDivida hoje={hoje} />
+      </JanelaCadastro>
       <Card titulo={`Em aberto (${abertas.length})`}>
         {abertas.length === 0 ? <p className="text-sm text-zinc-500">Nenhuma dívida em aberto. 🎉</p> : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">{abertas.map((d) => <ItemDivida key={d.id} d={d} ctx={ctx} />)}</ul>
         )}
       </Card>
 
-      <Card titulo="Nova dívida">
-        <FormularioDivida hoje={hoje} />
-      </Card>
 
       {quitadas.length > 0 && (
         <Card titulo={`Quitadas (${quitadas.length})`}>

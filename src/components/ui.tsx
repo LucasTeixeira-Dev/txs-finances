@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { AvisarSucesso } from "@/components/janela";
 import { iniciais } from "@/lib/carteira";
 
 /** Componentes visuais simples (Tailwind), sem dependências externas. */
@@ -97,6 +98,8 @@ export function Mensagem({ tipo, children }: { tipo: "erro" | "ok"; children: Re
   return (
     <p role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${estilo}`}>
       {children}
+      {/* dentro de uma janela de cadastro, o sucesso fecha a janela */}
+      {tipo === "ok" && <AvisarSucesso texto={typeof children === "string" ? children : "Salvo!"} />}
     </p>
   );
 }

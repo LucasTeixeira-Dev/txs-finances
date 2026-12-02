@@ -10,6 +10,7 @@ import { getCasa, getContas, getEntradasMes, getRecorrenciasMes, getResumoMes } 
 import { brl, competenciaDe, dataBR, mesParam } from "@/lib/format";
 import { FormularioLancamento } from "../lancamentos/formulario";
 import { SeletorMes } from "../seletor-mes";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Entrada mensal" };
 
@@ -43,6 +44,30 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/entrada-me
     <>
       <SeletorMes caminho="/entrada-mensal" competencia={competencia} />
 
+      <div className="flex flex-wrap items-start justify-end gap-2">
+        <JanelaCadastro rotulo="Entrada variável ou avulsa" titulo="Nova entrada variável ou avulsa"
+          descricao="Vendas, comissões, um freela: lançada quando o dinheiro entra, não se repete.">
+          <FormularioLancamento
+            tipos={["receita"]}
+            hoje={ctx.hoje}
+            opcoes={{ contasPote: opcoesConta(contas), contasComLivre: [], categoriasDespesa: [], categoriasReceita: ctx.opcoes.categorias }}
+          />
+        </JanelaCadastro>
+        <JanelaCadastro rotulo="Nova renda fixa"
+          descricao="Renda que se repete todo mês (salários). Aparece até ser removida, e o botão Receber confirma o valor que entrou.">
+          <FormularioRecorrencia
+            tipo="receita"
+            natureza="fixa"
+            categorias={ctx.opcoes.categorias}
+            contas={ctx.opcoes.contas}
+            cartoes={[]}
+            membros={ctx.opcoes.membros}
+            usuarioId={ctx.usuarioId}
+            mesPadrao={mes}
+          />
+        </JanelaCadastro>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Card titulo="Quanto entrou no mês">
           <Linha rotulo="Renda fixa recebida" valor={brl(resumo?.renda_fixa)} />
@@ -59,7 +84,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/entrada-me
 
       <Card titulo={`Rendas fixas do mês (${fixas.length})`}>
         {fixas.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhuma renda fixa neste mês. Cadastre os salários abaixo.</p>
+          <p className="text-sm text-zinc-500">Nenhuma renda fixa neste mês. Cadastre os salários em + Nova renda fixa.</p>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {fixas.map((r) => <LinhaRecorrencia key={r.recorrencia_id} r={r} ctx={ctx} />)}
@@ -89,30 +114,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/entrada-me
         <p className="mt-3 text-xs text-zinc-500">
           Para editar ou excluir, use a aba <Link href={`/lancamentos?mes=${mes}&tipo=receita`} className="text-emerald-700 underline dark:text-emerald-400">Lançamentos</Link>.
         </p>
-      </Card>
-
-      <Card titulo="Nova entrada variável ou avulsa">
-        <FormularioLancamento
-          tipos={["receita"]}
-          hoje={ctx.hoje}
-          opcoes={{ contasPote: opcoesConta(contas), contasComLivre: [], categoriasDespesa: [], categoriasReceita: ctx.opcoes.categorias }}
-        />
-      </Card>
-
-      <Card titulo="Nova renda fixa">
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          Renda que se repete todo mês (salários). Aparece até ser removida, e o botão Receber confirma o valor que entrou.
-        </p>
-        <FormularioRecorrencia
-          tipo="receita"
-          natureza="fixa"
-          categorias={ctx.opcoes.categorias}
-          contas={ctx.opcoes.contas}
-          cartoes={[]}
-          membros={ctx.opcoes.membros}
-          usuarioId={ctx.usuarioId}
-          mesPadrao={mes}
-        />
       </Card>
     </>
   );

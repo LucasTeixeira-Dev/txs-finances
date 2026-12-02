@@ -13,6 +13,7 @@ import { brl, competenciaDe, dataBR, dataSugerida, hojeISO, nomeMes, num, pct, v
 import { SeletorMes } from "../seletor-mes";
 import { excluirCompra, informarValorFatura, pagarFatura } from "./actions";
 import { FormularioCompra, type OpcoesCompra } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Cartões" };
 
@@ -49,11 +50,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
   return (
     <>
       <SeletorMes caminho="/cartoes" competencia={competencia} />
+
+      <JanelaCadastro rotulo="Nova compra" titulo="Nova compra no cartão">
+        <FormularioCompra opcoes={opcoes} usuarioId={usuario.id} hoje={hoje} />
+      </JanelaCadastro>
       <p className="-mt-3 text-sm text-zinc-500">Faturas que vencem em {nomeMes(competencia)}. O cartão entra no mês de vencimento da fatura.</p>
 
-      <Card titulo="Nova compra no cartão">
-        <FormularioCompra opcoes={opcoes} usuarioId={usuario.id} hoje={hoje} />
-      </Card>
 
       {visiveis.length === 0 && (
         <Card><p className="text-sm text-zinc-500">Nenhum cartão cadastrado. Cadastre em Configurações › Cartões.</p></Card>

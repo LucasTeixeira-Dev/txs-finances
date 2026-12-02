@@ -8,6 +8,7 @@ import { TIPOS_CONTA } from "@/lib/cadastros";
 import { AcoesRegistro } from "../acoes-registro";
 import { gerenciarConta } from "./actions";
 import { FormularioConta } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Contas · Configurações" };
 
@@ -29,9 +30,9 @@ async function Conteudo() {
 
   return (
     <>
-      <Card titulo="Nova conta">
+      <JanelaCadastro rotulo="Nova conta">
         <FormularioConta membros={membros} hoje={hoje} />
-      </Card>
+      </JanelaCadastro>
 
       <Card titulo={`Contas (${ativas.length})`}>
         {ativas.length === 0 ? (

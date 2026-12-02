@@ -8,3 +8,8 @@
 body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+/* Janela de cadastro aberta: a página de trás não rola */
+html:has(dialog[open]) {
+  overflow: hidden;
+}

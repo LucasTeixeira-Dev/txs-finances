@@ -6,6 +6,7 @@ import { AcoesRegistro } from "../acoes-registro";
 import { gerenciarCategoria } from "./actions";
 import { FormularioCategoria } from "./formulario";
 import { GrupoCategoria } from "./grupo";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Categorias · Configurações" };
 
@@ -26,9 +27,9 @@ async function Conteudo() {
 
   return (
     <>
-      <Card titulo="Nova categoria">
+      <JanelaCadastro rotulo="Nova categoria">
         <FormularioCategoria principais={principais.filter((c) => c.ativa)} />
-      </Card>
+      </JanelaCadastro>
 
       {(["despesa", "receita"] as const).map((tipo) => {
         const doTipo = ativas.filter((c) => c.tipo === tipo);

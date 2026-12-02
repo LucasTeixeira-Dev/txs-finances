@@ -9,6 +9,7 @@ import { getCasa, getContas, getMetas, getSaldoMetas, type Meta, type SaldoMeta 
 import { brl, dataBR, hojeISO, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
 import { excluirMeta, movimentarMeta } from "./actions";
 import { FormularioMeta } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Metas" };
 
@@ -33,6 +34,10 @@ async function Conteudo() {
 
   return (
     <>
+
+      <JanelaCadastro rotulo="Nova meta">
+        <FormularioMeta contas={opcoes} />
+      </JanelaCadastro>
       <Card titulo={`Metas e reservas (${saldos.length})`}>
         {saldos.length === 0 ? <p className="text-sm text-zinc-500">Nenhuma meta ainda. Comece pela reserva de emergência.</p> : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -40,9 +45,7 @@ async function Conteudo() {
           </ul>
         )}
       </Card>
-      <Card titulo="Nova meta">
-        <FormularioMeta contas={opcoes} />
-      </Card>
+
     </>
   );
 }

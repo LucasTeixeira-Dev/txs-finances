@@ -6,6 +6,7 @@ import { brl, pct } from "@/lib/format";
 import { AcoesRegistro } from "../acoes-registro";
 import { gerenciarCartao } from "./actions";
 import { FormularioCartao } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Cartões · Configurações" };
 
@@ -27,9 +28,9 @@ async function Conteudo() {
 
   return (
     <>
-      <Card titulo="Novo cartão">
+      <JanelaCadastro rotulo="Novo cartão">
         <FormularioCartao membros={membros} contas={contasPagamento} />
-      </Card>
+      </JanelaCadastro>
 
       <Card titulo={`Cartões (${ativos.length})`}>
         {ativos.length === 0 ? (

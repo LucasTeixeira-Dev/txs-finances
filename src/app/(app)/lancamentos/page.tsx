@@ -10,6 +10,7 @@ import { brl, competenciaDe, dataBR, hojeISO, mesParam } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 import { excluirLancamento } from "./actions";
 import { FormularioLancamento, type OpcoesLancamento } from "./formulario";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Lançamentos" };
 
@@ -67,9 +68,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
     <>
       <SeletorMes caminho="/lancamentos" competencia={competencia} />
 
-      <Card titulo="Novo lançamento">
+      <JanelaCadastro rotulo="Novo lançamento">
         <FormularioLancamento opcoes={opcoes} hoje={hoje} />
-      </Card>
+      </JanelaCadastro>
+
 
       <Card titulo={`Lançamentos do mês (${lista.length})`}>
         <nav aria-label="Filtrar por tipo" className="mb-3 flex flex-wrap gap-2 text-sm">

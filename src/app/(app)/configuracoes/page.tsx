@@ -5,6 +5,7 @@ import { Avatar, Card, Carregando, Etiqueta, Mensagem } from "@/components/ui";
 import { definirPapel, removerMembro } from "@/lib/acoes-carteira";
 import { getCasa, getFotos, getMembros, getUsuario } from "@/lib/dados";
 import { FormularioMembro } from "./formulario-membro";
+import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -28,6 +29,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
     <>
       {bemvindo && (
         <Mensagem tipo="ok">Carteira criada! Se mais alguém vai usar, adicione abaixo. A pessoa precisa criar a conta antes.</Mensagem>
+      )}
+
+      {ehAdmin && (
+        <JanelaCadastro rotulo="Adicionar membro" descricao="A pessoa precisa criar a conta no app antes de ser adicionada.">
+          <FormularioMembro coresUsadas={membros.map((m) => m.cor)} />
+        </JanelaCadastro>
       )}
 
       <Card titulo={`Membros · ${casa.nome}`}>
@@ -66,12 +73,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
           a carteira sempre tem pelo menos um admin. Cada um muda o próprio nome no Perfil.
         </p>
       </Card>
-
-      {ehAdmin && (
-        <Card titulo="Adicionar membro">
-          <FormularioMembro coresUsadas={membros.map((m) => m.cor)} />
-        </Card>
-      )}
     </>
   );
 }

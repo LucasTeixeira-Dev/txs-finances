@@ -5,6 +5,7 @@ import { FormularioRecorrencia } from "@/components/recorrencias";
 import { getCasa, getRecorrenciasMes, getResumoMes } from "@/lib/dados";
 import { brl, competenciaDe, mesParam } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
+import { JanelaCadastro } from "@/components/janela";
 
 type Props = {
   natureza: "fixa" | "variavel";
@@ -29,6 +30,22 @@ export async function VisaoContas({ natureza, caminho, searchParams }: Props) {
     <>
       <SeletorMes caminho={caminho} competencia={competencia} />
 
+      <JanelaCadastro rotulo={fixa ? "Nova conta fixa" : "Nova conta mensal"}
+        descricao={fixa
+            ? "Valor fixo, se repete todo mês (aluguel, internet, assinaturas) até ser removida."
+            : "Valor muda todo mês (luz, água, gás): aparece como lembrete e você digita o valor ao pagar."}>
+        <FormularioRecorrencia
+          tipo="despesa"
+          natureza={natureza}
+          categorias={ctx.opcoes.categorias}
+          contas={ctx.opcoes.contas}
+          cartoes={ctx.opcoes.cartoes}
+          membros={ctx.opcoes.membros}
+          usuarioId={ctx.usuarioId}
+          mesPadrao={mesParam(competencia)}
+        />
+      </JanelaCadastro>
+
       <Card titulo="Resumo do mês">
         {fixa ? (
           <>
@@ -46,7 +63,7 @@ export async function VisaoContas({ natureza, caminho, searchParams }: Props) {
       <Card titulo={`${fixa ? "Contas fixas" : "Contas mensais"} do mês (${doMes.length})`}>
         {doMes.length === 0 ? (
           <p className="text-sm text-zinc-500">
-            {fixa ? "Nenhuma conta fixa neste mês." : "Nenhuma conta mensal neste mês."} Cadastre abaixo.
+            {fixa ? "Nenhuma conta fixa neste mês." : "Nenhuma conta mensal neste mês."} Cadastre no botão acima.
           </p>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -55,23 +72,6 @@ export async function VisaoContas({ natureza, caminho, searchParams }: Props) {
         )}
       </Card>
 
-      <Card titulo={fixa ? "Nova conta fixa" : "Nova conta mensal"}>
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-          {fixa
-            ? "Valor fixo, se repete todo mês (aluguel, internet, assinaturas) até ser removida."
-            : "Valor muda todo mês (luz, água, gás): aparece como lembrete e você digita o valor ao pagar."}
-        </p>
-        <FormularioRecorrencia
-          tipo="despesa"
-          natureza={natureza}
-          categorias={ctx.opcoes.categorias}
-          contas={ctx.opcoes.contas}
-          cartoes={ctx.opcoes.cartoes}
-          membros={ctx.opcoes.membros}
-          usuarioId={ctx.usuarioId}
-          mesPadrao={mesParam(competencia)}
-        />
-      </Card>
     </>
   );
 }
