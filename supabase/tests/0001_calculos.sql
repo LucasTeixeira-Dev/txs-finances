@@ -460,3 +460,21 @@ select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
 delete from storage.objects where name = :'L' || '/1.webp';
 update perfis set avatar_path = null where id = :'L';
 select ok('Leo apaga a própria foto', (select count(*) from storage.objects where bucket_id = 'avatares'), 0::bigint);
+
+\echo '=== Categorias: excluir a principal leva as subcategorias (tudo ou nada)'
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Viagem', 'despesa') returning id as c_via \gset
+insert into categorias (casa_id, nome, tipo, pai_id) values
+ (:'casa2', 'Hotel', 'despesa', :'c_via'), (:'casa2', 'Passagem', 'despesa', :'c_via');
+delete from categorias where id = :'c_via';
+select ok('principal sem uso some com as 2 subcategorias',
+  (select count(*) from categorias where casa_id = :'casa2' and nome in ('Viagem', 'Hotel', 'Passagem')), 0::bigint);
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Carro', 'despesa') returning id as c_car \gset
+insert into categorias (casa_id, nome, tipo, pai_id) values (:'casa2', 'Combustível', 'despesa', :'c_car');
+insert into categorias (casa_id, nome, tipo, pai_id) values (:'casa2', 'Seguro', 'despesa', :'c_car') returning id as c_seg \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id)
+select :'casa2', 'despesa', 'Seguro do carro', 900, '2026-12-05', id, :'c_seg' from contas where casa_id = :'casa2' and nome = 'PJ';
+select bloqueia('excluir a principal com subcategoria em uso', format('delete from categorias where id = %L', :'c_car'));
+select ok('nada foi apagado (principal e as 2 subcategorias ficam)',
+  (select count(*) from categorias where casa_id = :'casa2' and nome in ('Carro', 'Combustível', 'Seguro')), 3::bigint);
+delete from categorias where nome = 'Combustível' and casa_id = :'casa2';
+select ok('subcategoria sem uso sai sozinha', (select count(*) from categorias where casa_id = :'casa2' and pai_id = :'c_car'), 1::bigint);

@@ -63,7 +63,9 @@ export default function PaginaComoUsar() {
           <Passo titulo="Categorias" href="/configuracoes/categorias">
             Crie as de despesa (Moradia, Supermercado, Lazer…) e as de receita (Salário, Vendas…). Marque como
             <strong> essencial</strong> o que não dá para cortar: isso alimenta os indicadores e o cálculo da reserva. Use
-            subcategoria só quando ajudar (ex.: Moradia › Condomínio).
+            subcategoria só quando ajudar (ex.: Moradia › Condomínio). Para editar ou excluir uma subcategoria, clique em
+            <strong> Editar</strong> na principal: aparecem o lápis e a lixeira de cada uma. Excluir a principal leva junto as
+            subcategorias dela.
           </Passo>
         </Passos>
       </Secao>
@@ -166,7 +168,8 @@ export default function PaginaComoUsar() {
         <div className="flex flex-col gap-2">
           <Pergunta texto="Por que não consigo excluir uma conta, cartão ou categoria?">
             Porque ela já está em uso em algum lançamento. Use <strong>Desativar</strong>: ela some das opções, mas o histórico
-            continua certo. Dá para <strong>Reativar</strong> depois.
+            continua certo. Dá para <strong>Reativar</strong> depois. Numa categoria principal, basta uma subcategoria em
+            uso para a exclusão ser recusada, e nesse caso nada é apagado.
           </Pergunta>
           <Pergunta texto="Uma compra caiu na fatura errada.">
             Ao editar a compra, ajuste &ldquo;Fatura da 1ª parcela (mês do vencimento)&rdquo;. Isso acontece quando o banco fecha a
@@ -184,6 +187,11 @@ export default function PaginaComoUsar() {
             Na tela de login, toque em <strong>Esqueci minha senha</strong> e informe o e-mail. Abra o link recebido no
             <strong> mesmo navegador</strong> e crie a senha nova: pelo menos 8 caracteres, com letra maiúscula, minúscula,
             número e caractere especial. Logado, dá para trocar a senha no Perfil.
+          </Pergunta>
+          <Pergunta texto="Dá para entrar com a digital ou o rosto?">
+            Sim. Entre uma vez com a senha, vá em <strong>Perfil → Entrar com biometria</strong> e toque em
+            <strong> Ativar neste aparelho</strong>. Depois, no login, use <strong>Entrar com biometria</strong>. Cada
+            aparelho é cadastrado separado, e a senha continua valendo. No celular, funciona pelo endereço https do app.
           </Pergunta>
           <Pergunta texto="Posso mudar a minha cor?">
             Não. A cor de cada pessoa é fixa, para que o histórico das compras continue fazendo sentido.

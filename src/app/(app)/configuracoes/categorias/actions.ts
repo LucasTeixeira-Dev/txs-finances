@@ -59,7 +59,9 @@ export async function gerenciarCategoria(id: string, _estado: EstadoForm, formDa
       tabela: "categorias",
       campoAtivo: "ativa",
       caminho: CAMINHO,
-      emUso: "Esta categoria já tem lançamentos, subcategorias ou itens de orçamento, então não pode ser excluída. Você pode desativá-la.",
+      emUso:
+        "Esta categoria (ou uma subcategoria dela) já foi usada em lançamentos, compras, recorrências ou orçamento, " +
+        "então não pode ser excluída. Nada foi apagado. Você pode desativá-la.",
     },
     id,
     formData,

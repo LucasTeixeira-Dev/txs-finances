@@ -5,6 +5,7 @@ import { getCasa, getCategorias, type Categoria } from "@/lib/dados";
 import { AcoesRegistro } from "../acoes-registro";
 import { gerenciarCategoria } from "./actions";
 import { FormularioCategoria } from "./formulario";
+import { GrupoCategoria } from "./grupo";
 
 export const metadata: Metadata = { title: "Categorias · Configurações" };
 
@@ -55,7 +56,7 @@ async function Conteudo() {
 
 type PropsArvore = { categorias: Categoria[]; todas: Categoria[]; principais: Categoria[] };
 
-/** Principais e, logo abaixo de cada uma, as subcategorias (recuadas). */
+/** Principais e, logo abaixo de cada uma, as subcategorias (recuadas e enxutas). */
 function Arvore({ categorias, todas, principais }: PropsArvore) {
   const ids = new Set(categorias.map((c) => c.id));
   // subcategoria ativa cujo pai está inativo aparece como raiz, para não sumir
@@ -63,24 +64,20 @@ function Arvore({ categorias, todas, principais }: PropsArvore) {
   return (
     <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
       {raizes.map((pai) => (
-        <li key={pai.id}>
-          <ul>
-            <Item c={pai} todas={todas} principais={principais} />
-            {categorias.filter((f) => f.pai_id === pai.id).map((f) => (
-              <Item key={f.id} c={f} todas={todas} principais={principais} sub />
-            ))}
-          </ul>
-        </li>
+        <GrupoCategoria key={pai.id} pai={pai} principais={principais}
+          filhas={categorias.filter((f) => f.pai_id === pai.id)}
+          totalFilhas={todas.filter((f) => f.pai_id === pai.id).length} />
       ))}
     </ul>
   );
 }
 
-function Item({ c, todas, principais, sub = false }: { c: Categoria; todas: Categoria[]; principais: Categoria[]; sub?: boolean }) {
+/** Item da lista de inativas (lá cada uma tem Editar e Reativar). */
+function Item({ c, todas, principais }: { c: Categoria; todas: Categoria[]; principais: Categoria[] }) {
   const nomePai = c.pai_id ? todas.find((x) => x.id === c.pai_id)?.nome : null;
   const temFilhas = todas.some((x) => x.pai_id === c.id);
   return (
-    <li className={`flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between ${sub ? "border-l-2 border-zinc-200 pl-4 sm:ml-4 dark:border-zinc-800" : ""}`}>
+    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2 font-medium">
           <QuadradoCor cor={c.cor} />
