@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -38,6 +39,7 @@ export default function PaginaLancamentos({ searchParams }: PageProps<"/lancamen
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamentos">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const params = await searchParams;
   const competencia = competenciaDe(params.mes);
   const filtro = typeof params.tipo === "string" && FILTRAVEIS.has(params.tipo) ? params.tipo : "";

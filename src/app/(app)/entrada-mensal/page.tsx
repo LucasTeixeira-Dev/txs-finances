@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -24,6 +25,7 @@ export default function PaginaEntradaMensal({ searchParams }: PageProps<"/entrad
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/entrada-mensal">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [recorrencias, entradas, resumo, ctx, contas] = await Promise.all([

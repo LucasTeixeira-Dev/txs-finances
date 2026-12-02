@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Card, Linha } from "@/components/ui";
 import { carregarContexto, LinhaRecorrencia } from "@/components/linha-recorrencia";
 import { FormularioRecorrencia } from "@/components/recorrencias";
@@ -13,6 +14,7 @@ type Props = {
 
 /** Visão do mês de uma sub-aba de Contas: totais (fn_resumo_mes), contas do mês (C14) e cadastro. */
 export async function VisaoContas({ natureza, caminho, searchParams }: Props) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [recorrencias, resumo, ctx] = await Promise.all([

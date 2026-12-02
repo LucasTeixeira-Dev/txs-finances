@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoAcao, FormularioItemValor, type GrupoOpcoes } from "@/components/formularios";
@@ -33,6 +34,7 @@ export default function PaginaOrcamento({ searchParams }: PageProps<"/orcamento"
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/orcamento">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [linhas, resumo, categorias, dividas, metas, membros] = await Promise.all([

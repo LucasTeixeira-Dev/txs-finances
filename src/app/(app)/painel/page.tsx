@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -24,6 +25,7 @@ export default function PaginaPainel({ searchParams }: PageProps<"/painel">) {
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, membros, contas, categorias] =

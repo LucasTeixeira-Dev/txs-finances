@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
@@ -23,6 +24,7 @@ export default function PaginaDividas() {
 }
 
 async function Conteudo() {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const casa = await getCasa();
   const [saldos, cadastros, historico, contas] = await Promise.all([
     getSaldoDividas(casa.id), getDividas(casa.id), getHistoricoDividas(casa.id), getContas(casa.id),

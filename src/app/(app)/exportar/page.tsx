@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Botao, Card, Carregando, Mensagem } from "@/components/ui";
@@ -22,6 +23,7 @@ const estiloCampo =
   "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/exportar">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   await getCasa(); // só quem é da casa chega aqui
   const params = await searchParams;
   const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

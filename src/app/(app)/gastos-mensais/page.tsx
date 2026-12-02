@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { EditarPlanejado } from "@/components/planejado";
@@ -24,6 +25,7 @@ export default function PaginaGastosMensais({ searchParams }: PageProps<"/gastos
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/gastos-mensais">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [resumo, gastos, itens, orcamento, faturas, dividas, metas] = await Promise.all([

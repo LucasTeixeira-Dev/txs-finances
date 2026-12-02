@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Carregando, Etiqueta } from "@/components/ui";
@@ -19,6 +20,7 @@ export default function PaginaContas() {
 }
 
 async function Conteudo() {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const casa = await getCasa();
   const [contas, membros] = await Promise.all([getContas(casa.id), getMembros(casa.id)]);
   const hoje = hojeISO();

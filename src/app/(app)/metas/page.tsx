@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
@@ -23,6 +24,7 @@ export default function PaginaMetas() {
 }
 
 async function Conteudo() {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const casa = await getCasa();
   const [saldos, cadastros, contas] = await Promise.all([getSaldoMetas(casa.id), getMetas(casa.id), getContas(casa.id)]);
   const hoje = hojeISO();

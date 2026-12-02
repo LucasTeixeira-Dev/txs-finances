@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir, FormularioValor } from "@/components/formularios";
@@ -27,6 +28,7 @@ export default function PaginaCartoes({ searchParams }: PageProps<"/cartoes">) {
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">["searchParams"] }) {
+  await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [usuario, cartoes, faturas, parcelas, uso, categorias, contas, membros] = await Promise.all([
