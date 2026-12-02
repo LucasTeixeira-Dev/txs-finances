@@ -26,5 +26,6 @@ export async function GET(request: NextRequest) {
     ok = !error;
   }
 
-  return NextResponse.redirect(new URL(ok ? next : "/login", origin));
+  // Link vencido, já usado ou aberto em outro navegador (sem o cookie do PKCE): o login explica o que fazer.
+  return NextResponse.redirect(new URL(ok ? next : "/login?aviso=link", origin));
 }

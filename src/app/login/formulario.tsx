@@ -25,6 +25,7 @@ export function FormularioLogin() {
       {modo === "recuperar" && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           Informe o e-mail da sua conta. Enviaremos um link para você criar uma senha nova.
+          Abra o link <strong>neste mesmo navegador</strong> e use sempre o e-mail mais recente.
         </p>
       )}
       {modo === "criar" && (
