@@ -1,5 +1,7 @@
 import "server-only";
 import type { ResumoPeriodoLinha } from "@/lib/graficos-dados";
+import type { RegistroAuditoria } from "@/lib/historico";
+import type { Contagens } from "@/lib/primeiros-passos";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
@@ -222,17 +224,17 @@ export type Lancamento = {
   id: string; tipo: TipoLancamento; descricao: string; valor: Numero; data: string; competencia: string;
   conta_origem_id: string | null; conta_destino_id: string | null; categoria_id: string | null;
   recorrencia_id: string | null; natureza_receita: "fixa" | "variavel" | "avulsa" | null; observacao: string | null;
+  status: "previsto" | "efetivado" | "cancelado";
 };
 
-/** Lançamentos de uma competência (mês), mais recentes primeiro. */
+/** Lançamentos de uma competência (mês), mais recentes primeiro. Inclui os cancelados (RF11), que a tela mostra riscados. */
 export async function getLancamentos(casaId: string, competencia: string): Promise<Lancamento[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("lancamentos")
-    .select("id, tipo, descricao, valor, data, competencia, conta_origem_id, conta_destino_id, categoria_id, recorrencia_id, natureza_receita, observacao")
+    .select("id, tipo, descricao, valor, data, competencia, conta_origem_id, conta_destino_id, categoria_id, recorrencia_id, natureza_receita, observacao, status")
     .eq("casa_id", casaId)
     .eq("competencia", competencia)
-    .neq("status", "cancelado")
     .order("data", { ascending: false })
     .order("criado_em", { ascending: false });
   if (error) throw new Error("Não foi possível carregar os lançamentos.");
@@ -534,4 +536,58 @@ export function getIndicadores(casaId: string, competencia: string) {
 /** C19 · posição atual */
 export function getPosicao(casaId: string) {
   return rpcUmaLinha<Posicao>("fn_posicao", { p_casa: casaId });
+}
+
+// ---------------------------------------------------------------- histórico de alterações (RF26)
+
+/**
+ * Linhas do audit_log de um mês (horário de São Paulo), mais recentes primeiro. Traz uma a mais que o limite
+ * para a tela saber se há mais. A fatura criada sozinha pela compra já fica de fora aqui.
+ */
+export async function getHistorico(
+  casaId: string,
+  intervalo: { de: string; ate: string },
+  filtro: { usuarioId?: string; tabelas?: readonly string[]; limite: number },
+): Promise<RegistroAuditoria[]> {
+  const supabase = await createClient();
+  let consulta = supabase
+    .from("audit_log")
+    .select("id, tabela, registro_id, acao, usuario_id, em, antes, depois")
+    .eq("casa_id", casaId)
+    .gte("em", intervalo.de)
+    .lt("em", intervalo.ate)
+    .or("tabela.neq.faturas,acao.neq.INSERT");
+  if (filtro.usuarioId) consulta = consulta.eq("usuario_id", filtro.usuarioId);
+  if (filtro.tabelas?.length) consulta = consulta.in("tabela", [...filtro.tabelas]);
+  const { data, error } = await consulta
+    .order("em", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(filtro.limite + 1);
+  if (error) throw new Error("Não foi possível carregar o histórico.");
+  return (data ?? []) as RegistroAuditoria[];
+}
+
+// ---------------------------------------------------------------- primeiros passos (RF05)
+
+/** Quanto já foi cadastrado em cada passo e se o card do Painel foi escondido ("Não mostrar mais"). */
+export async function getPrimeirosPassos(casaId: string): Promise<{ ocultosEm: string | null; contagens: Contagens }> {
+  const supabase = await createClient();
+  const contar = async (tabela: string, filtro?: { coluna: string; valor: string }) => {
+    let consulta = supabase.from(tabela).select("*", { count: "exact", head: true }).eq("casa_id", casaId);
+    if (filtro) consulta = consulta.eq(filtro.coluna, filtro.valor);
+    const { count, error } = await consulta;
+    if (error) throw new Error("Não foi possível carregar os primeiros passos.");
+    return count ?? 0;
+  };
+  const [casa, membros, contas, cartoes, categorias, contasFixas, entradas, dividas, metas] = await Promise.all([
+    supabase.from("casas").select("primeiros_passos_ocultos_em").eq("id", casaId).maybeSingle(),
+    contar("membros"), contar("contas"), contar("cartoes"), contar("categorias"),
+    contar("recorrencias", { coluna: "tipo", valor: "despesa" }), contar("recorrencias", { coluna: "tipo", valor: "receita" }),
+    contar("dividas"), contar("metas"),
+  ]);
+  if (casa.error) throw new Error("Não foi possível carregar os primeiros passos.");
+  return {
+    ocultosEm: (casa.data?.primeiros_passos_ocultos_em as string | null | undefined) ?? null,
+    contagens: { membros, contas, cartoes, categorias, contasFixas, entradas, dividas, metas },
+  };
 }

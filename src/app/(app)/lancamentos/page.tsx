@@ -8,7 +8,7 @@ import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEIT
 import { getCasa, getCategorias, getContas, getLancamentos, type Lancamento } from "@/lib/dados";
 import { brl, competenciaDe, dataBR, hojeISO, mesParam } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
-import { excluirLancamento } from "./actions";
+import { cancelarLancamento, excluirLancamento, reativarLancamento } from "./actions";
 import { FormularioLancamento, type OpcoesLancamento } from "./formulario";
 import { JanelaCadastro } from "@/components/janela";
 
@@ -22,6 +22,7 @@ const FILTROS = [
   { valor: "pagamento_fatura", rotulo: "Faturas" },
   { valor: "pagamento_divida", rotulo: "Dívidas" },
   { valor: "aporte_meta", rotulo: "Metas" },
+  { valor: "cancelado", rotulo: "Cancelados" },
 ] as const;
 const FILTRAVEIS = new Set<string>(FILTROS.map((f) => f.valor));
 
@@ -60,6 +61,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
   const nomeConta = new Map(contas.map((c) => [c.id, c.nome]));
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const lista = !filtro ? lancamentos
+    : filtro === "cancelado" ? lancamentos.filter((l) => l.status === "cancelado")
     : filtro === "aporte_meta" ? lancamentos.filter((l) => l.tipo === "aporte_meta" || l.tipo === "resgate_meta")
     : lancamentos.filter((l) => l.tipo === filtro);
   const mes = mesParam(competencia);
@@ -87,7 +89,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
           ))}
         </nav>
         {lista.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum lançamento {filtro ? "desse tipo " : ""}neste mês.</p>
+          <p className="text-sm text-zinc-500">Nenhum lançamento {filtro === "cancelado" ? "cancelado " : filtro ? "desse tipo " : ""}neste mês.</p>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {lista.map((l) => (
@@ -112,13 +114,15 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
   const origem = l.conta_origem_id ? nomeConta.get(l.conta_origem_id) ?? "—" : null;
   const destino = l.conta_destino_id ? nomeConta.get(l.conta_destino_id) ?? "—" : null;
   const contas = origem && destino ? `${origem} → ${destino}` : origem ? `saiu de ${origem}` : destino ? `entrou em ${destino}` : "";
-  const futuro = l.data > hoje;
+  const cancelado = l.status === "cancelado";
+  const futuro = l.data > hoje && !cancelado;
   return (
     <li className="flex flex-col gap-3 py-3">
       <div className="flex items-start justify-between gap-4 text-sm">
         <div className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
-            {l.descricao}
+            <span className={cancelado ? "text-zinc-500 line-through" : undefined}>{l.descricao}</span>
+            {cancelado && <Etiqueta>Cancelado</Etiqueta>}
             <Etiqueta>{ROTULO_LANCAMENTO[l.tipo]}</Etiqueta>
             {l.natureza_receita && <Etiqueta>Renda {ROTULO_NATUREZA_RECEITA[l.natureza_receita].toLowerCase()}</Etiqueta>}
             {l.recorrencia_id && l.tipo === "despesa" && <Etiqueta>Conta do mês</Etiqueta>}
@@ -131,18 +135,28 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
           </span>
           {l.observacao && <span className="text-zinc-500">{l.observacao}</span>}
         </div>
-        <span className="shrink-0 font-semibold tabular-nums">
+        <span className={`shrink-0 font-semibold tabular-nums ${cancelado ? "text-zinc-500 line-through" : ""}`}>
+          {cancelado && <span className="sr-only">Cancelado: </span>}
           {l.tipo === "receita" ? "+ " : l.tipo === "transferencia" ? "" : "− "}
           {brl(l.valor)}
         </span>
       </div>
       <div className="flex flex-col items-start gap-2">
-        {EDITAVEIS.has(l.tipo) && (
+        {EDITAVEIS.has(l.tipo) && !cancelado && (
           <Expansivel rotulo="Editar">
             <FormularioLancamento lancamento={l} opcoes={opcoes} hoje={hoje} />
           </Expansivel>
         )}
-        <BotaoExcluir acao={excluirLancamento.bind(null, l.id)} confirmacao={`Excluir o lançamento "${l.descricao}"?`} />
+        <div className="flex flex-wrap gap-2">
+          {cancelado ? (
+            <BotaoExcluir acao={reativarLancamento.bind(null, l.id)} rotulo="Reativar"
+              confirmacao={`Reativar o lançamento "${l.descricao}"? Ele volta a contar nos saldos e no resumo do mês.`} />
+          ) : (
+            <BotaoExcluir acao={cancelarLancamento.bind(null, l.id)} rotulo="Cancelar"
+              confirmacao={`Cancelar o lançamento "${l.descricao}"? Ele continua na lista, riscado, mas sai dos saldos e do resumo do mês. Dá para reativar depois.`} />
+          )}
+          <BotaoExcluir acao={excluirLancamento.bind(null, l.id)} confirmacao={`Excluir o lançamento "${l.descricao}"? Não dá para desfazer.`} />
+        </div>
       </div>
     </li>
   );

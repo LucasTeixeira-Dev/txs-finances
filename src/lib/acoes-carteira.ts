@@ -60,7 +60,7 @@ export async function criarCarteira(_estado: EstadoForm, formData: FormData): Pr
 
   await ativar(casaId);
   revalidatePath("/", "layout");
-  redirect("/configuracoes?bemvindo=1");
+  redirect("/primeiros-passos?passo=1&bemvindo=1"); // RF05: o assistente começa logo depois de criar a carteira
 }
 
 /** Troca a carteira ativa (seletor do menu e lista do Perfil). */

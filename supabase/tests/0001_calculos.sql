@@ -550,3 +550,50 @@ select ok('toda função do app tem search_path fixo', (select count(*) from pg_
   where n.nspname = 'public' and p.prokind = 'f' and p.proname not in ('ok', 'bloqueia')
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')), 0::bigint);
+
+\echo '=== Lançamento cancelado (RF11): sai de todos os números e volta ao reativar'
+insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+values (:'casa2', 'Internet PJ', 'despesa', :'c_car', 200, 10, :'cj2', '2026-12-01') returning id as f_net \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, competencia, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa2', 'despesa', 'Internet PJ', 200, '2026-12-10', '2026-12-01', :'cj2', :'c_car', :'f_net') returning id as l_net \gset
+select id as fat_pj from faturas where cartao_id = :'k_pj' and competencia = '2027-03-01' \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, fatura_id)
+values (:'casa2', 'pagamento_fatura', 'Adianta fatura PJ', 100, '2026-12-12', :'cj2', :'fat_pj') returning id as l_fat \gset
+select ok('antes: Internet PJ paga', (select situacao from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'f_net'), 'paga');
+select ok('antes: fatura PJ com 100 pagos', (select pago from vw_faturas where id = :'fat_pj'), 100.00);
+select saldo as saldo_pj from vw_saldo_contas where id = :'cj2' \gset
+select consumo as consumo_pj from fn_resumo_mes(:'casa2', '2026-12-01') \gset
+
+update lancamentos set status = 'cancelado' where id in (:'l_net', :'l_fat');
+select ok('cancelado: o dinheiro volta ao saldo da conta', (select saldo from vw_saldo_contas where id = :'cj2'), :'saldo_pj'::numeric + 300);
+select ok('cancelado: sai do consumo do mês', (select consumo from fn_resumo_mes(:'casa2', '2026-12-01')), :'consumo_pj'::numeric - 200);
+select ok('cancelado: a conta fixa volta a ficar sem pagamento', (select valor_realizado from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'f_net'), null::numeric);
+select ok('cancelado: a fatura volta a ficar em aberto', (select pago from vw_faturas where id = :'fat_pj'), 0::numeric);
+select ok('cancelar fica na auditoria (antes efetivado, depois cancelado)', (select count(*) from audit_log
+  where registro_id = :'l_net' and acao = 'UPDATE' and antes ->> 'status' = 'efetivado' and depois ->> 'status' = 'cancelado'), 1::bigint);
+
+-- com o pagamento cancelado, a conta fixa pode ser paga de novo no mesmo mês
+insert into lancamentos (casa_id, tipo, descricao, valor, data, competencia, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa2', 'despesa', 'Internet PJ (de novo)', 210, '2026-12-11', '2026-12-01', :'cj2', :'c_car', :'f_net') returning id as l_net2 \gset
+select ok('novo pagamento vale no lugar do cancelado', (select valor_realizado from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'f_net'), 210.00);
+select bloqueia('reativar com outro pagamento no mês', format('update lancamentos set status = %L where id = %L', 'efetivado', :'l_net'));
+delete from lancamentos where id = :'l_net2';
+
+update lancamentos set status = 'efetivado' where id in (:'l_net', :'l_fat');
+select ok('reativado: saldo como antes', (select saldo from vw_saldo_contas where id = :'cj2'), :'saldo_pj'::numeric);
+select ok('reativado: consumo como antes', (select consumo from fn_resumo_mes(:'casa2', '2026-12-01')), :'consumo_pj'::numeric);
+select ok('reativado: conta fixa paga de novo', (select situacao from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'f_net'), 'paga');
+select ok('reativado: fatura com 100 pagos de novo', (select pago from vw_faturas where id = :'fat_pj'), 100.00);
+
+\echo '=== Primeiros passos (RF05): "Não mostrar mais" vale para a carteira'
+select ok('começa visível', (select primeiros_passos_ocultos_em from casas where id = :'casa'), null::timestamptz);
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select fn_ocultar_primeiros_passos(:'casa') \g /dev/null
+select ok('Ana (membro, não admin) esconde o card da casa', (select primeiros_passos_ocultos_em is not null from casas where id = :'casa'), true);
+select bloqueia('Ana não mexe nos primeiros passos da empresa', format('select fn_ocultar_primeiros_passos(%L)', :'casa2'));
+select bloqueia('Ana não altera o campo direto na tabela', format('update casas set primeiros_passos_ocultos_em = null where id = %L', :'casa'));
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select ok('Leo vê o card escondido também', (select primeiros_passos_ocultos_em is not null from casas where id = :'casa'), true);
+select fn_ocultar_primeiros_passos(:'casa', false) \g /dev/null
+select ok('mostrar de novo', (select primeiros_passos_ocultos_em from casas where id = :'casa'), null::timestamptz);
+select ok('fn_ocultar_primeiros_passos: anon não executa', has_function_privilege('anon', 'fn_ocultar_primeiros_passos(uuid, boolean)', 'execute'), false);

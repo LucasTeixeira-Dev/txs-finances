@@ -6,12 +6,14 @@ import { ColunasMeses, ListaMedidores } from "@/components/graficos";
 import { Card, Carregando, Etiqueta, Linha } from "@/components/ui";
 import { ROTULO_FATURA, ROTULO_SITUACAO } from "@/lib/cadastros";
 import {
-  getCartoes, getCasa, getCategorias, getContas, getFaturasMes, getGastosMes, getIndicadores, getMembros, getPosicao,
-  getPrevistosMes, getRecorrenciasMes, getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
+  getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrevistosMes, getPrimeirosPassos,
+  getRecorrenciasMes, getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
 import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos } from "@/lib/graficos-dados";
 import { brl, competenciaDe, dataBR, mesParam, num, pct, somarMeses } from "@/lib/format";
+import { PASSOS, passoFeito, progresso } from "@/lib/primeiros-passos";
 import { SeletorMes } from "../seletor-mes";
+import { ocultarPrimeirosPassos } from "../primeiros-passos/actions";
 
 export const metadata: Metadata = { title: "Painel" };
 
@@ -30,7 +32,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
-  const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, membros, contas, categorias,
+  const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, passos,
     periodo, previstos] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
@@ -43,9 +45,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       getUsoPorPessoa(casa.id, competencia),
       getSaldoDividas(casa.id),
       getSaldoMetas(casa.id),
-      getMembros(casa.id),
-      getContas(casa.id),
-      getCategorias(casa.id),
+      getPrimeirosPassos(casa.id),
       getResumoPeriodo(casa.id, somarMeses(competencia, -5), competencia),
       getPrevistosMes(casa.id, competencia),
     ]);
@@ -56,42 +56,46 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const comLimite = cartoes.filter((k) => k.ativo && k.limite !== null);
   const dividasAbertas = dividas.filter((d) => !d.quitada);
 
-  // RF05 · primeiros passos: cada um pode ser pulado e retomado depois
-  const passos = [
-    { feito: membros.length >= 2, rotulo: "Adicionar a outra pessoa", href: "/configuracoes" },
-    { feito: contas.length > 0, rotulo: "Contas com saldo inicial", href: "/configuracoes/contas" },
-    { feito: cartoes.length > 0, rotulo: "Cartões", href: "/configuracoes/cartoes" },
-    { feito: categorias.length > 0, rotulo: "Categorias", href: "/configuracoes/categorias" },
-    { feito: recorrencias.some((r) => r.tipo === "despesa"), rotulo: "Contas fixas e mensais", href: "/contas" },
-    { feito: recorrencias.some((r) => r.tipo === "receita"), rotulo: "Entradas mensais (salários)", href: "/entrada-mensal" },
-    { feito: dividas.length > 0, rotulo: "Dívidas (se houver)", href: "/dividas" },
-    { feito: metas.length > 0, rotulo: "Metas e reserva de emergência", href: "/metas" },
-  ];
-  const faltam = passos.filter((p) => !p.feito);
+  // RF05 · primeiros passos: some quando tudo está feito ou quando alguém escolhe "Não mostrar mais"
+  const { feitos, total, proximo } = progresso(passos.contagens);
+  const mostrarPassos = proximo !== null && !passos.ocultosEm;
 
   return (
     <>
       <SeletorMes caminho="/painel" competencia={competencia} />
 
-      {faltam.length > 0 && (
-        <Card titulo={`Primeiros passos · ${passos.length - faltam.length} de ${passos.length}`}>
+      {mostrarPassos && (
+        <Card titulo={`Primeiros passos · ${feitos} de ${total}`}>
           <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
-            Tudo é cadastrado por vocês. Pule o que não se aplica e volte quando quiser.{" "}
-            <Link href="/como-usar" className="text-emerald-700 underline dark:text-emerald-400">Ver o passo a passo completo →</Link>
+            Tudo é cadastrado por vocês. Pule o que não se aplica e volte quando quiser.
           </p>
           <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            {passos.map((p) => (
-              <li key={p.rotulo} className="flex items-center gap-2">
-                <span aria-hidden>{p.feito ? "✓" : "○"}</span>
-                {p.feito ? (
-                  <span className="text-zinc-500 line-through">{p.rotulo}</span>
-                ) : (
-                  <Link href={p.href} className="text-emerald-700 underline dark:text-emerald-400">{p.rotulo}</Link>
-                )}
-                <span className="sr-only">{p.feito ? "(feito)" : "(pendente)"}</span>
-              </li>
-            ))}
+            {PASSOS.map((p, i) => {
+              const ok = passoFeito(p.chave, passos.contagens);
+              return (
+                <li key={p.chave} className="flex items-center gap-2">
+                  <span aria-hidden>{ok ? "✓" : "○"}</span>
+                  {ok ? (
+                    <span className="text-zinc-500 line-through">{p.rotulo}</span>
+                  ) : (
+                    <Link href={`/primeiros-passos?passo=${i + 1}`} className="text-emerald-700 underline dark:text-emerald-400">{p.rotulo}</Link>
+                  )}
+                  <span className="sr-only">{ok ? "(feito)" : "(pendente)"}</span>
+                </li>
+              );
+            })}
           </ul>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Link href={`/primeiros-passos?passo=${proximo}`}
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800">
+              Continuar de onde parei
+            </Link>
+            <form action={ocultarPrimeirosPassos.bind(null, true)}>
+              <button type="submit" className="text-sm text-zinc-600 underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100">
+                Não mostrar mais
+              </button>
+            </form>
+          </div>
         </Card>
       )}
 

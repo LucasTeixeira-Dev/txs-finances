@@ -118,3 +118,34 @@ export async function excluirLancamento(id: string): Promise<EstadoForm> {
   revalidatePath("/", "layout");
   return { ok: "Lançamento excluído." };
 }
+
+/**
+ * RF11 · cancelar mantém o lançamento no histórico, mas fora de todos os números (o banco só soma efetivados).
+ * Reativar devolve. Se a conta fixa já tiver outro pagamento no mês, o banco recusa (ux_lancamento_recorrencia_mes).
+ */
+async function mudarStatus(id: string, status: "efetivado" | "cancelado"): Promise<EstadoForm> {
+  const casa = await getCasa(); // revalida a sessão aqui dentro
+  if (!z.uuid().safeParse(id).success) return { erro: "Lançamento inválido." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("lancamentos")
+    .update({ status })
+    .eq("casa_id", casa.id)
+    .eq("id", id)
+    .neq("status", status)
+    .select("id");
+  if (error) {
+    return { erro: mensagemErro(error, "Essa conta já tem outro pagamento neste mês. Cancele ou exclua o outro antes de reativar este.") };
+  }
+  if (!data?.length) return { erro: status === "cancelado" ? "Esse lançamento já estava cancelado." : "Esse lançamento já estava ativo." };
+  revalidatePath("/", "layout");
+  return { ok: status === "cancelado" ? "Lançamento cancelado." : "Lançamento reativado." };
+}
+
+export async function cancelarLancamento(id: string): Promise<EstadoForm> {
+  return mudarStatus(id, "cancelado");
+}
+
+export async function reativarLancamento(id: string): Promise<EstadoForm> {
+  return mudarStatus(id, "efetivado");
+}

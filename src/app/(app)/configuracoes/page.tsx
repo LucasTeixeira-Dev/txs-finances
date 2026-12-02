@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoAcao, BotaoExcluir } from "@/components/formularios";
-import { Avatar, Card, Carregando, Etiqueta, Mensagem } from "@/components/ui";
+import { Avatar, Card, Carregando, Etiqueta } from "@/components/ui";
 import { definirPapel, removerMembro } from "@/lib/acoes-carteira";
 import { getCasa, getFotos, getMembros, getUsuario } from "@/lib/dados";
 import { FormularioMembro } from "./formulario-membro";
@@ -9,16 +9,15 @@ import { JanelaCadastro } from "@/components/janela";
 
 export const metadata: Metadata = { title: "Configurações" };
 
-export default function PaginaConfiguracoes({ searchParams }: PageProps<"/configuracoes">) {
+export default function PaginaConfiguracoes() {
   return (
     <Suspense fallback={<Carregando />}>
-      <Conteudo searchParams={searchParams} />
+      <Conteudo />
     </Suspense>
   );
 }
 
-async function Conteudo({ searchParams }: { searchParams: PageProps<"/configuracoes">["searchParams"] }) {
-  const { bemvindo } = await searchParams;
+async function Conteudo() {
   const [casa, usuario] = await Promise.all([getCasa(), getUsuario()]);
   const membros = await getMembros(casa.id);
   const fotos = await getFotos(membros.map((m) => m.avatar_path));
@@ -27,10 +26,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
 
   return (
     <>
-      {bemvindo && (
-        <Mensagem tipo="ok">Carteira criada! Se mais alguém vai usar, adicione abaixo. A pessoa precisa criar a conta antes.</Mensagem>
-      )}
-
       {ehAdmin && (
         <JanelaCadastro rotulo="Adicionar membro" descricao="A pessoa precisa criar a conta no app antes de ser adicionada.">
           <FormularioMembro coresUsadas={membros.map((m) => m.cor)} />

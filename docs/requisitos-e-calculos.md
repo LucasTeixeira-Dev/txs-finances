@@ -62,7 +62,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF04** Cor e papel são **fixos**: ninguém altera pelo app.
 
 ### Onboarding (cadastro inicial, tudo manual)
-- **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas fixas → entradas mensais → dívidas → metas. Cada passo pode ser pulado e retomado depois.
+- **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas fixas → entradas mensais → dívidas → metas. Cada passo pode ser pulado e retomado depois. A carteira nova abre direto no assistente (`/primeiros-passos`), que usa os mesmos formulários das telas. Um passo conta como feito quando tem pelo menos um cadastro (membros: duas pessoas). O Painel mostra o card enquanto falta algum passo, com **Continuar de onde parei** e **Não mostrar mais**; esconder vale para a carteira toda, em qualquer aparelho (`casas.primeiros_passos_ocultos_em`), e dá para mostrar de novo no próprio assistente.
 
 ### Cadastros
 - **RF06** Contas: corrente, poupança, carteira, investimento e livre (pessoal, com titular).
@@ -72,7 +72,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 ### Lançamentos
 - **RF09** Tipos: receita, despesa, transferência, pagamento de fatura, pagamento de dívida, aporte e resgate de meta.
 - **RF10** Lançamentos de conta não têm responsável nem cor. Quem digitou fica registrado na auditoria.
-- **RF11** Status: previsto, efetivado ou cancelado. Só efetivados entram nos números realizados.
+- **RF11** Status: efetivado ou cancelado. Só efetivados entram nos números. **Cancelar** mantém o lançamento na lista (riscado, filtro "Cancelados") e pode ser desfeito com **Reativar**; excluir apaga de vez. **Agendar** = lançar com data futura: aparece como "Agendado" e só entra no saldo quando a data chega. O status `previsto` existe no banco, mas não é usado pelo app (o nome "Previstos" é das caixinhas, RF21a).
 
 ### Cartões
 - **RF12** Compra lançada uma a uma: cartão, data, descrição, categoria, valor total, nº de parcelas (1–60) e **quem usou** (por padrão, quem está logado).
@@ -131,7 +131,7 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 - **RF25** No xlsx, cada filtro vira uma aba da planilha, com valores numéricos (não texto). No pdf, cada filtro vira uma seção, com cabeçalho TxS Finances, período e data de geração.
 
 ### Auditoria
-- **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois.
+- **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois. A tela **Configurações → Histórico** mostra isso por mês, em frases (ex.: "Ana alterou o lançamento "Mercado" · valor: R$ 100,00 → R$ 120,00"), com filtro por pessoa e por tipo de cadastro. O que o sistema faz sozinho (a fatura criada pela compra) e alterações sem campo visível ficam de fora.
 
 ---
 
@@ -141,7 +141,7 @@ Todos os cálculos estão implementados na migration (marcados com o mesmo códi
 
 **Convenções gerais**
 - Contas feitas em `numeric` exato. Valores exibidos com 2 casas; percentuais com 1 casa.
-- Só lançamentos **efetivados** entram nos realizados. Os **previstos** entram apenas nas projeções. Os **cancelados** são ignorados.
+- Só lançamentos **efetivados** entram nos cálculos. Os **cancelados** são ignorados (o status `previsto` não é usado pelo app; ver RF11).
 - **Competência** = o mês a que o valor pertence (sempre o dia 1). Para lançamentos, o padrão é o mês da data. Para o cartão, é o **mês de vencimento da fatura**.
 - Divisão por zero dá **vazio** (exibir "—"), nunca erro e nunca 0%.
 - "Hoje" usa o fuso America/Sao_Paulo.

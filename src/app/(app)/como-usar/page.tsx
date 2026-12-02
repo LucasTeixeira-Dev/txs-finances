@@ -41,7 +41,12 @@ export default function PaginaComoUsar() {
       </Secao>
 
       <Secao n={2}>
-        <p className="mb-3">Faça nesta ordem. Cada passo pode ser pulado e retomado depois; o Painel mostra o que ainda falta.</p>
+        <p className="mb-3">
+          Faça nesta ordem. O <Link href="/primeiros-passos" className="text-emerald-700 underline dark:text-emerald-400">assistente
+          de primeiros passos</Link> guia um passo de cada vez, e cada um pode ser pulado e retomado depois. Enquanto falta algo,
+          o Painel mostra o que ainda falta (ou toque em <strong>Não mostrar mais</strong> para esconder; o assistente continua
+          aqui).
+        </p>
         <Passos>
           <Passo titulo="Perfil" href="/perfil">
             Confira seu nome completo: é ele que aparece para os outros membros e nas compras de cartão.
@@ -114,7 +119,8 @@ export default function PaginaComoUsar() {
           </Passo>
           <Passo titulo="Lançamentos" href="/lancamentos">
             Tudo que mexe no dinheiro e não é compra de cartão nem conta recorrente: um Pix no mercado, um boleto avulso, uma
-            transferência entre contas ou para o dinheiro livre de cada um.
+            transferência entre contas ou para o dinheiro livre de cada um. Com data futura, ele fica{" "}
+            <strong>Agendado</strong> e só mexe no saldo quando a data chegar.
           </Passo>
           <Passo titulo="Fatura" href="/cartoes">
             Quando a fatura fechar, informe o <strong>Valor do banco</strong>. Se for maior que o que vocês lançaram, a diferença
@@ -178,6 +184,16 @@ export default function PaginaComoUsar() {
             Porque ela já está em uso em algum lançamento. Use <strong>Desativar</strong>: ela some das opções, mas o histórico
             continua certo. Dá para <strong>Reativar</strong> depois. Numa categoria principal, basta uma subcategoria em
             uso para a exclusão ser recusada, e nesse caso nada é apagado.
+          </Pergunta>
+          <Pergunta texto="Qual a diferença entre cancelar e excluir um lançamento?">
+            <strong>Cancelar</strong> deixa o lançamento na lista, riscado, mas tira dos saldos, do resumo e das contas pagas
+            (ex.: um Pix que voltou ou um boleto que não foi pago). Dá para <strong>Reativar</strong> depois. Use o filtro
+            Cancelados para achá-los. <strong>Excluir</strong> apaga de vez e não dá para desfazer.
+          </Pergunta>
+          <Pergunta texto="Quem mudou esse valor?">
+            Veja em <strong>Configurações → Histórico</strong>: cada inclusão, alteração, cancelamento e exclusão aparece com
+            quem fez, quando e o que mudou (ex.: valor de R$ 100,00 para R$ 120,00). Dá para filtrar por pessoa e por tipo de
+            cadastro.
           </Pergunta>
           <Pergunta texto="Uma compra caiu na fatura errada.">
             Ao editar a compra, ajuste &ldquo;Fatura da 1ª parcela (mês do vencimento)&rdquo;. Isso acontece quando o banco fecha a
