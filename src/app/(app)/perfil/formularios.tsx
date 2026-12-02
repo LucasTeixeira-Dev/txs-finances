@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Retorno } from "@/components/formularios";
-import { CampoSenhaNova } from "@/components/senha";
+import { CampoSenha, CampoSenhaNova } from "@/components/senha";
 import { Botao, Campo } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import { salvarNome, trocarSenha } from "@/lib/acoes-carteira";
@@ -24,7 +24,7 @@ export function FormularioSenha() {
   return (
     <form action={acao} className="flex flex-col gap-3">
       <CampoSenhaNova id="perfil-senha" rotulo="Nova senha" />
-      <Campo rotulo="Repita a nova senha" id="perfil-confirmar" name="confirmar" type="password" autoComplete="new-password" required />
+      <CampoSenha rotulo="Repita a nova senha" id="perfil-confirmar" name="confirmar" autoComplete="new-password" required />
       <Retorno estado={estado} />
       <Botao type="submit" variante="secundario" disabled={pendente} className="self-start">{pendente ? "Trocando…" : "Trocar senha"}</Botao>
     </form>

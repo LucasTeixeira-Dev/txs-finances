@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { GerenciarBiometria } from "@/components/biometria";
 import { Card, Carregando, Etiqueta } from "@/components/ui";
 import { trocarCarteira } from "@/lib/acoes-carteira";
 import { getCarteiras, getCasa, getFotos, getPerfil } from "@/lib/dados";
@@ -63,6 +64,10 @@ async function Conteudo() {
         <p className="mt-3 text-sm">
           <Link href="/carteira/nova" className="text-emerald-700 underline dark:text-emerald-400">+ Criar outra carteira</Link>
         </p>
+      </Card>
+
+      <Card titulo="Entrar com biometria">
+        <GerenciarBiometria />
       </Card>
 
       <Card titulo="Trocar senha">

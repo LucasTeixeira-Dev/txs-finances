@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CampoSenhaNova } from "@/components/senha";
+import { EntrarComBiometria } from "@/components/biometria";
+import { CampoSenha, CampoSenhaNova } from "@/components/senha";
 import { Botao, Campo, Mensagem } from "@/components/ui";
 import { criarConta, entrar, pedirRecuperacao, type EstadoLogin } from "./actions";
 
@@ -34,7 +35,7 @@ export function FormularioLogin() {
       <Campo rotulo="E-mail" id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" required />
 
       {modo === "entrar" && (
-        <Campo rotulo="Senha" id="senha" name="senha" type="password" autoComplete="current-password" required />
+        <CampoSenha rotulo="Senha" id="senha" name="senha" autoComplete="current-password" required />
       )}
       {modo === "criar" && <CampoSenhaNova id="senha-nova" />}
 
@@ -42,6 +43,7 @@ export function FormularioLogin() {
       {estado?.ok && <Mensagem tipo="ok">{estado.ok}</Mensagem>}
 
       <Botao type="submit" disabled={pendente}>{pendente ? "Aguarde…" : BOTAO[modo]}</Botao>
+      {modo === "entrar" && <EntrarComBiometria />}
 
       {modo === "entrar" ? (
         <div className="flex flex-col items-center gap-2">
