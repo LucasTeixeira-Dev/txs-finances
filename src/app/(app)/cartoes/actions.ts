@@ -21,6 +21,7 @@ const compra = z.object({
   categoria_id: z.uuid("Escolha a categoria."),
   valor_total: z.number("Valor inválido. Use o formato 1.234,56.").refine((v) => v !== 0, "O valor não pode ser zero."),
   num_parcelas: z.coerce.number("Informe as parcelas.").int().min(1, "Mínimo de 1 parcela.").max(60, "Máximo de 60 parcelas."),
+  parcelas_pagas_antes: z.coerce.number("Informe quantas parcelas já foram pagas.").int().min(0, "Não pode ser negativo."),
   responsavel_id: z.uuid("Escolha quem usou o cartão."),
   primeira_competencia: z.iso.date().nullable(),
 });
@@ -39,6 +40,7 @@ export async function salvarCompra(_estado: EstadoForm, formData: FormData): Pro
     // Estorno/crédito é guardado como valor negativo (RF14)
     valor_total: valor === null ? Number.NaN : estorno ? -Math.abs(valor) : Math.abs(valor),
     num_parcelas: texto(formData, "num_parcelas") || "1",
+    parcelas_pagas_antes: texto(formData, "parcelas_pagas_antes") || "0",
     responsavel_id: opcional(formData, "responsavel_id") ?? (await getUsuario()).id,
     // Vazio: o banco calcula pela data da compra e pelo fechamento (C02)
     primeira_competencia: mesDeCampo(texto(formData, "primeira_competencia")),
@@ -46,6 +48,9 @@ export async function salvarCompra(_estado: EstadoForm, formData: FormData): Pro
   if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
   const { id, ...registro } = dados.data;
   if (registro.valor_total < 0 && registro.num_parcelas > 1) return { erro: "Estorno é lançado em 1 parcela.", valores };
+  if (registro.parcelas_pagas_antes >= registro.num_parcelas) {
+    return { erro: "As parcelas já pagas precisam ser menos que o total. Se todas já foram pagas, não precisa lançar.", valores };
+  }
 
   const supabase = await createClient();
   const { error } = id

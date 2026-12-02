@@ -1,6 +1,10 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import type { Coluna, Secao, Tabela } from "@/lib/exportacao";
+import { desenhoParaPng } from "@/lib/grafico-png";
+
+/** Altura padrão de uma linha do Excel, em px (15 pt): usada para pular as linhas que a imagem ocupa. */
+const PX_POR_LINHA = 20;
 
 /** RF25 · xlsx: cada filtro vira uma aba, com valores numéricos (não texto). */
 
@@ -73,6 +77,13 @@ export async function gerarXlsx(secoes: Secao[], periodo: string, geradoEm: stri
     aba.addRow([`Período: ${periodo}`]);
     aba.addRow([`Gerado em ${geradoEm}`]).font = { color: { argb: "FF71717A" } };
     aba.addRow([]);
+    // Gráficos (aba Gráficos): imagem PNG ancorada na linha atual; as linhas que ela cobre ficam vazias
+    for (const d of secao.graficos ?? []) {
+      const { png, largura, altura } = desenhoParaPng(d);
+      const imagem = wb.addImage({ buffer: png as unknown as ExcelJS.Buffer, extension: "png" });
+      aba.addImage(imagem, { tl: { col: 0, row: aba.rowCount }, ext: { width: largura, height: altura } });
+      for (let i = 0; i < Math.ceil(altura / PX_POR_LINHA) + 1; i++) aba.addRow([]);
+    }
     secao.tabelas.forEach((t) => escreverTabela(aba, t));
 
     // Largura das colunas: a maior pedida pelas tabelas da aba

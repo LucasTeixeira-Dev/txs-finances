@@ -86,6 +86,12 @@ export default function PaginaComoUsar() {
             O que vem todo mês com valor diferente: luz, água, gás. Aparecem como lembrete, sem valor, mostrando o último
             pago como referência. O valor é digitado ao <strong>Pagar</strong>.
           </Passo>
+          <Passo titulo="Previstos (caixinhas)" href="/previstos">
+            Gastos que acontecem quase todo mês mas variam: pets, beleza, lazer, farmácia. Defina quanto entra por mês em cada
+            um (ex.: Pets 500). Cada gasto da categoria, na conta ou no cartão, sai da caixinha; o que sobrar
+            <strong> acumula</strong> para o mês seguinte. Se estourar, o excesso sai da sobra do mês e a caixinha recomeça do
+            zero. O que ainda está reservado já aparece como &ldquo;ainda falta sair&rdquo; no Painel.
+          </Passo>
           <Passo titulo="Dívidas e metas" href="/dividas">
             Cadastre as <Link href="/dividas" className={LINK}>dívidas</Link> com saldo, juros e parcela combinada, e as
             <Link href="/metas" className={LINK}> metas</Link> com valor-alvo e data. Marque uma meta como
@@ -103,6 +109,8 @@ export default function PaginaComoUsar() {
           <Passo titulo="Compras no cartão" href="/cartoes">
             Lance cada compra com cartão, categoria, número de parcelas e <strong>quem usou</strong>. A plataforma divide em
             parcelas e coloca cada uma na fatura certa. Estorno ou crédito: marque &ldquo;É estorno&rdquo; e ele abate a fatura.
+            Começando com uma compra antiga (ex.: 10× com 3 já pagas)? Informe as <strong>parcelas já pagas antes de
+            cadastrar</strong>: o app cria só as que faltam, e o formulário mostra em qual fatura cai a primeira.
           </Passo>
           <Passo titulo="Lançamentos" href="/lancamentos">
             Tudo que mexe no dinheiro e não é compra de cartão nem conta recorrente: um Pix no mercado, um boleto avulso, uma

@@ -2,13 +2,15 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ColunasMeses, ListaMedidores } from "@/components/graficos";
 import { Card, Carregando, Etiqueta, Linha } from "@/components/ui";
-import { ROTULO_FATURA, ROTULO_ORCAMENTO, ROTULO_SITUACAO } from "@/lib/cadastros";
+import { ROTULO_FATURA, ROTULO_SITUACAO } from "@/lib/cadastros";
 import {
   getCartoes, getCasa, getCategorias, getContas, getFaturasMes, getGastosMes, getIndicadores, getMembros, getPosicao,
-  getRecorrenciasMes, getResumoMes, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
+  getPrevistosMes, getRecorrenciasMes, getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
-import { brl, competenciaDe, dataBR, mesParam, num, pct } from "@/lib/format";
+import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos } from "@/lib/graficos-dados";
+import { brl, competenciaDe, dataBR, mesParam, num, pct, somarMeses } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 
 export const metadata: Metadata = { title: "Painel" };
@@ -28,7 +30,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
-  const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, membros, contas, categorias] =
+  const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, membros, contas, categorias,
+    periodo, previstos] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
       getIndicadores(casa.id, competencia),
@@ -43,6 +46,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       getMembros(casa.id),
       getContas(casa.id),
       getCategorias(casa.id),
+      getResumoPeriodo(casa.id, somarMeses(competencia, -5), competencia),
+      getPrevistosMes(casa.id, competencia),
     ]);
 
   const sobra = num(resumo?.sobra) ?? 0;
@@ -94,6 +99,23 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
         <Destaque rotulo="Disponível para gastar até o fim do mês" valor={brl(posicao?.disponivel_para_gastar)} />
         <Destaque rotulo="Sobra do mês" valor={brl(resumo?.sobra)} negativo={sobra < 0} />
         <Destaque rotulo="Ainda falta sair neste mês" valor={brl(resumo?.falta_sair_mes)} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Renda × saídas · últimos 6 meses">
+          <ColunasMeses meses={colunasPeriodo(periodo)} />
+        </Card>
+        <Card titulo="Despesas por categoria · gasto × planejado">
+          <ListaMedidores itens={medidoresGastos(gastos)} vazio="Nenhum gasto nem planejamento neste mês." />
+          <Rodape href={`/gastos-mensais?mes=${mes}`}>Ver gastos mensais</Rodape>
+        </Card>
+        <Card titulo="Previstos · caixinhas do mês">
+          <ListaMedidores itens={medidoresPrevistos(previstos)} vazio="Nenhum previsto neste mês." />
+          <Rodape href={`/previstos?mes=${mes}`}>Ver previstos</Rodape>
+        </Card>
+        <Card titulo="Cartões por pessoa · faturas do mês">
+          <ListaMedidores itens={medidoresCartoes(uso)} vazio="Nenhuma compra nas faturas deste mês." />
+        </Card>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -210,39 +232,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
               })}
             </ul>
           )}
-        </Card>
-
-        <Card titulo="Uso dos cartões por pessoa">
-          {uso.length === 0 ? <Vazio>Nenhuma compra nas faturas deste mês.</Vazio> : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {uso.map((u) => (
-                <li key={`${u.cartao_id}-${u.responsavel_id}`} className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden className="size-3 rounded-full" style={{ backgroundColor: u.cor }} />
-                    {u.nome} · {u.cartao}
-                  </span>
-                  <span className="tabular-nums">{brl(u.valor)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card titulo="Gastos por categoria">
-          {gastos.length === 0 ? <Vazio>Nenhum gasto nem planejamento neste mês.</Vazio> : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {gastos.map((g) => (
-                <li key={g.categoria_id} className="flex items-start justify-between gap-3">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {g.categoria}
-                    <Etiqueta>{ROTULO_ORCAMENTO[g.situacao]}{num(g.pct) !== null && g.situacao !== "vazio" ? ` · ${pct(g.pct)}` : ""}</Etiqueta>
-                  </span>
-                  <span className="shrink-0 tabular-nums">{brl(g.total)} <span className="text-zinc-500">de {brl(g.planejado)}</span></span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Rodape href={`/gastos-mensais?mes=${mes}`}>Ver gastos mensais</Rodape>
         </Card>
 
         <Card titulo="Dívidas e metas">

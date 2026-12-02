@@ -39,7 +39,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
   const compras = await getCompras(casa.id, [...new Set(parcelas.map((p) => p.compra_id))]);
   const hoje = hojeISO();
   const opcoes: OpcoesCompra = {
-    cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.nome })),
+    cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.nome, fechamento: k.dia_fechamento, vencimento: k.dia_vencimento })),
     categorias: opcoesCategoria(categorias, "despesa"),
     membros: membros.map((m) => ({ valor: m.usuario_id, rotulo: m.nome })),
   };

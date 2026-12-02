@@ -1,7 +1,8 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Line, Page, Rect, StyleSheet, Svg, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { Coluna, Secao, Tabela } from "@/lib/exportacao";
 import { brl, dataBR, nomeMes, pct } from "@/lib/format";
+import { corReal, type Desenho } from "@/lib/graficos";
 
 /** RF25 · pdf: cada filtro vira uma seção, com cabeçalho TxS Finances, período e data de geração. */
 
@@ -65,6 +66,27 @@ function TabelaPdf({ t }: { t: Tabela }) {
   );
 }
 
+/** Gráfico vetorial (mesmo desenho da imagem do xlsx), em largura fixa na página. */
+function GraficoPdf({ d, largura = 560 }: { d: Desenho; largura?: number }) {
+  const w = d.largura + 16, h = d.altura + 8;
+  return (
+    <View wrap={false} style={{ marginBottom: 14 }}>
+      <Svg width={largura} height={(h * largura) / w} viewBox={`-8 -4 ${w} ${h}`}>
+        {d.elementos.map((e, i) => {
+          if (e.t === "rect") return <Rect key={i} x={e.x} y={e.y} width={e.w} height={e.h} rx={e.raio ?? 0} fill={corReal(e.cor)} />;
+          if (e.t === "linha") return <Line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={corReal(e.cor)} strokeWidth={1} />;
+          return (
+            <Text key={i} x={e.x} y={e.y} fill={corReal(e.cor)} textAnchor={e.ancora ?? "start"}
+              style={{ fontSize: e.tam, fontFamily: e.negrito ? "Helvetica-Bold" : "Helvetica" }}>
+              {e.texto}
+            </Text>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
 function Relatorio({ secoes, periodo, geradoEm }: { secoes: Secao[]; periodo: string; geradoEm: string }) {
   return (
     <Document title={`TxS Finances · ${periodo}`} author="TxS Finances" language="pt-BR">
@@ -78,6 +100,7 @@ function Relatorio({ secoes, periodo, geradoEm }: { secoes: Secao[]; periodo: st
             </View>
           </View>
           <Text style={estilos.secao}>{s.titulo}</Text>
+          {s.graficos?.map((d, i) => <GraficoPdf key={`g${i}`} d={d} />)}
           {s.tabelas.map((t, i) => <TabelaPdf key={i} t={t} />)}
           <Text style={estilos.rodape} fixed render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
         </Page>

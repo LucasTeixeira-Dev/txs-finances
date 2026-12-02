@@ -485,3 +485,68 @@ select ok('fn_ping: anon executa (é o toque diário do cron)', has_function_pri
 select ok('fn_ping roda como quem chama (sem security definer)', (select prosecdef from pg_proc where proname = 'fn_ping'), false);
 select ok('anon continua sem acesso a tabelas', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')), 0::bigint);
+
+\echo '=== Previstos (caixinhas): migration previstos'
+-- Carteira "Empresa do Leo": Pets (com a subcategoria Ração) com 500 por mês desde nov/26
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Pets', 'despesa') returning id as c_pet \gset
+insert into categorias (casa_id, nome, tipo, pai_id) values (:'casa2', 'Ração', 'despesa', :'c_pet') returning id as c_rac \gset
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Vendas', 'receita') returning id as c_ven \gset
+select id as cj2 from contas where casa_id = :'casa2' and nome = 'PJ' \gset
+insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (:'casa2', :'c_pet', 500, '2026-11-01') returning id as pv_pet \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id) values
+ (:'casa2', 'despesa', 'Vacina', 120, '2026-11-10', :'cj2', :'c_pet'),
+ (:'casa2', 'despesa', 'Ração do ano', 1000, '2026-12-03', :'cj2', :'c_rac');
+select ok('nov: entra 500, gasta 120, sobra 380', (select acumulado || '/' || disponivel || '/' || gasto || '/' || saldo
+  from fn_previstos_mes(:'casa2', '2026-11-01')), '0/500.00/120.00/380.00');
+select ok('dez: 380 acumulado + 500 = 880; Ração (subcategoria) conta na caixinha; estourou 120',
+  (select acumulado || '/' || disponivel || '/' || gasto || '/' || estourou || '/' || situacao
+   from fn_previstos_mes(:'casa2', '2026-12-01')), '380.00/880.00/1000.00/120.00/estourado');
+select ok('jan: depois de estourar, a caixinha recomeça do zero', (select acumulado || '/' || disponivel
+  from fn_previstos_mes(:'casa2', '2027-01-01')), '0/500.00');
+insert into orcamento_itens (casa_id, competencia, alvo, categoria_id, valor_planejado) values (:'casa2', '2027-02-01', 'categoria', :'c_pet', 200);
+select ok('fev: valor digitado no orçamento vira o aporte do mês (500 de jan acumulado + 200)', (select acumulado || '/' || aporte
+  || '/' || aporte_informado || '/' || disponivel from fn_previstos_mes(:'casa2', '2027-02-01')), '500.00/200.00/true/700.00');
+select ok('reajuste: novo valor a partir de mar/27 devolve outro id', fn_reajustar_previsto(:'pv_pet', '2027-03-01', 600) <> :'pv_pet'::uuid, true);
+select ok('a caixinha continua depois do reajuste (700 de fev + 600)', (select acumulado || '/' || disponivel || '/' || inicio_caixinha
+  from fn_previstos_mes(:'casa2', '2027-03-01')), '700.00/1300.00/2026-11-01');
+select ok('o passado não muda com o reajuste', (select valor_previsto from fn_previstos_mes(:'casa2', '2027-01-01')), 500.00);
+-- Orçamento e Gastos mensais: a caixinha é o planejado; a subcategoria entra na principal
+select ok('orçamento dez: Pets planejado 880, realizado 1000, estourado', (select planejado || '/' || realizado || '/' || situacao
+  from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_pet'), '880.00/1000.00/estourado');
+select ok('Ração não aparece sozinha (está dentro de Pets)', (select count(*) from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_rac'), 0::bigint);
+select ok('gastos dez: Pets com o pago da Ração', (select pago_conta || '/' || total from fn_gastos_mes(:'casa2', '2026-12-01')
+  where categoria_id = :'c_pet'), '1000.00/1000.00');
+select ok('detalhe dez: o item da Ração aparece em Pets', (select count(*) from fn_gastos_itens(:'casa2', '2026-12-01') where categoria_id = :'c_pet'), 1::bigint);
+select ok('soma do detalhe = total da aba (com caixinha)', (select sum(valor) from fn_gastos_itens(:'casa2', '2026-12-01')),
+  (select sum(total) from fn_gastos_mes(:'casa2', '2026-12-01')));
+select ok('jan: a caixinha entra no consumo planejado e no ainda falta sair', (select consumo_planejado || '/' || falta_sair_mes
+  from fn_resumo_mes(:'casa2', '2027-01-01')), '500.00/500.00');
+-- Regras
+select bloqueia('previsto em categoria de receita', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_ven', '2026-12-01'));
+select bloqueia('dois previstos na mesma categoria ao mesmo tempo', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_pet', '2027-06-01'));
+select bloqueia('previsto na subcategoria enquanto a principal tem', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_rac', '2026-12-01'));
+select bloqueia('valor zero', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 0, %L)', :'casa2', :'c_car', '2026-12-01'));
+select ok('previstos: anon sem acesso', has_table_privilege('anon', 'previstos', 'SELECT'), false);
+select ok('fn_previstos_mes: anon não executa', has_function_privilege('anon', 'fn_previstos_mes(uuid, date)', 'execute'), false);
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select ok('Ana não vê os previstos da empresa', (select count(*) from previstos where casa_id = :'casa2'), 0::bigint);
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+
+\echo '=== Compra com parcelas já pagas antes do cadastro'
+insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa2', 'Cartão PJ', :'L', 5000, 5, 12) returning id as k_pj \gset
+-- 10x de 1.000 em 20/09/26: 1ª fatura out/26; 3 já pagas antes do app, então só 4/10 a 10/10, a partir de jan/27
+insert into compras_cartao (casa_id, cartao_id, data_compra, descricao, categoria_id, valor_total, num_parcelas, parcelas_pagas_antes, responsavel_id)
+values (:'casa2', :'k_pj', '2026-09-20', 'Pneus', :'c_car', 1000, 10, 3, :'L') returning id as cp_pneu \gset
+select ok('cria só as 7 parcelas que faltam', (select count(*) || '/' || min(numero) || '/' || sum(valor) from parcelas_cartao where compra_id = :'cp_pneu'), '7/4/700.00');
+select ok('a 4/10 cai na fatura de jan/27', (select competencia from vw_parcelas where compra_id = :'cp_pneu' and numero = 4), '2027-01-01'::date);
+select ok('nenhuma parcela em fatura antiga', (select count(*) from vw_parcelas where compra_id = :'cp_pneu' and competencia < '2027-01-01'), 0::bigint);
+update compras_cartao set parcelas_pagas_antes = 5 where id = :'cp_pneu';
+select ok('mudou para 5 pagas: refaz as parcelas (6/10 em mar/27)', (select count(*) || '/' || min(competencia) from vw_parcelas where compra_id = :'cp_pneu'), '5/2027-03-01');
+select ok('limite usado = só o que falta (500)', (select usado from vw_limite_cartoes where id = :'k_pj'), 500.00);
+select bloqueia('todas as parcelas já pagas', format('update compras_cartao set parcelas_pagas_antes = 10 where id = %L', :'cp_pneu'));
+
+\echo '=== search_path fixo: migration search_path_fixo'
+select ok('toda função do app tem search_path fixo', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.prokind = 'f' and p.proname not in ('ok', 'bloqueia')
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')), 0::bigint);

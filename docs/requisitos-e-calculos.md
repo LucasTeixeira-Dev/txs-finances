@@ -78,6 +78,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF12** Compra lançada uma a uma: cartão, data, descrição, categoria, valor total, nº de parcelas (1–60) e **quem usou** (por padrão, quem está logado).
 - **RF13** A lista mostra a parcela como "x/N" na **cor de quem usou**.
 - **RF14** Estorno ou crédito: compra com valor negativo.
+- **RF14a** Compra cadastrada no meio (ex.: 10× com 3 já pagas antes do app): informar as parcelas já pagas; só as restantes são criadas, cada uma na fatura certa (1ª fatura + número − 1).
 - **RF15** Faturas com previsto, valor informado pelo banco (opcional), pago, falta pagar, situação e diferença entre o informado e o lançado.
 
 ### Aba Contas (Contas fixas + Contas mensais)
@@ -105,9 +106,11 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 ### Dívidas, metas e orçamento
 - **RF19** Dívidas com juros (% a.m.) e parcela combinada opcionais; juros, acréscimos, descontos e pagamentos anteriores à plataforma.
 - **RF20** Metas com valor-alvo, data-alvo e conta. Uma delas pode ser marcada como **reserva de emergência**.
+- **RF21a** **Previstos (caixinhas):** valor mensal previsto numa categoria de despesa (ex.: Pets 500). Entra todo mês, os gastos da categoria saem dela, a sobra acumula e o estouro sai da sobra do mês (C23).
 - **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
 
 ### Painel e exportação
+- **RF22a** Gráficos no Painel (renda × saídas dos últimos 6 meses, despesas por categoria, previstos e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
 - **RF22** Painel com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
 
 ### Aba Exportar
@@ -370,6 +373,20 @@ O **detalhe** de cada categoria lista os itens que formam o Pago e o Cartão. A 
 As outras seções da aba usam C07 (cartões), C09 e C16 (dívidas), C10 e C16 (metas) e C16 (livre).
 
 ---
+
+### C23 · Previstos (caixinhas)
+Por categoria de despesa com previsto ativo no mês (na principal, as subcategorias entram junto):
+
+| | Fórmula |
+|---|---|
+| Aporte do mês | valor digitado no Orçamento da categoria naquele mês; senão, o valor do previsto |
+| Gasto do mês | consumo (C11) da categoria + subcategorias; cartão no mês da fatura |
+| Acumulado | máx(0; acumulado anterior + aporte − gasto), mês a mês desde o início da caixinha (reajustes não zeram) |
+| Disponível · Saldo · Estourou | acumulado + aporte · disponível − gasto · máx(0; gasto − disponível) |
+
+Na C16, a categoria com caixinha tem planejado = disponível e realizado = gasto do grupo; a subcategoria não aparece sozinha. Assim a caixinha entra na sobra planejada e no "ainda falta sair" (C17), sem reservar o mesmo dinheiro duas vezes.
+
+Exemplo, Pets 500/mês: nov gasta 120 → acumula 380; dez disponível 880, gasta 1.000 → estourou 120 (sai da sobra de dez); jan recomeça com 500.
 
 ## 6. Requisitos não funcionais
 

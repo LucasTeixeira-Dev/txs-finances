@@ -1,4 +1,5 @@
 import "server-only";
+import type { ResumoPeriodoLinha } from "@/lib/graficos-dados";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
@@ -306,6 +307,8 @@ export type Parcela = {
 export type Compra = {
   id: string; cartao_id: string; data_compra: string; descricao: string; categoria_id: string; valor_total: Numero;
   num_parcelas: number; primeira_competencia: string; responsavel_id: string; recorrencia_id: string | null;
+  /** parcelas pagas antes de cadastrar no app (não são criadas) */
+  parcelas_pagas_antes: number;
 };
 
 /** C12b · vw_cartao_pessoa */
@@ -336,7 +339,7 @@ export async function getCompras(casaId: string, ids: string[]): Promise<Compra[
   if (ids.length === 0) return [];
   const supabase = await createClient();
   const { data, error } = await supabase.from("compras_cartao")
-    .select("id, cartao_id, data_compra, descricao, categoria_id, valor_total, num_parcelas, primeira_competencia, responsavel_id, recorrencia_id")
+    .select("id, cartao_id, data_compra, descricao, categoria_id, valor_total, num_parcelas, primeira_competencia, responsavel_id, recorrencia_id, parcelas_pagas_antes")
     .eq("casa_id", casaId).in("id", ids);
   if (error) throw new Error("Não foi possível carregar as compras.");
   return (data ?? []) as Compra[];
@@ -392,6 +395,31 @@ export async function getOrcamentoMes(casaId: string, competencia: string): Prom
   const { data, error } = await supabase.rpc("fn_orcamento_mes", { p_casa: casaId, p_mes: competencia });
   if (error) throw new Error("Não foi possível carregar o orçamento.");
   return (data ?? []) as LinhaOrcamento[];
+}
+
+/** C20 · fn_resumo_periodo (um mês por linha + a linha de total com competencia null) */
+export async function getResumoPeriodo(casaId: string, de: string, ate: string): Promise<ResumoPeriodoLinha[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate });
+  if (error) throw new Error("Não foi possível carregar os últimos meses.");
+  return (data ?? []) as ResumoPeriodoLinha[];
+}
+
+// ---------------------------------------------------------------- previstos (caixinhas)
+
+/** C23 · fn_previstos_mes: a caixinha de cada previsto no mês */
+export type PrevistoMes = {
+  previsto_id: string; categoria_id: string; categoria: string; valor_previsto: Numero;
+  aporte: Numero; aporte_informado: boolean; acumulado: Numero; disponivel: Numero;
+  gasto: Numero; saldo: Numero; estourou: Numero; pct: Numero; situacao: SituacaoOrcamento;
+  inicio_mes: string; fim_mes: string | null; inicio_caixinha: string;
+};
+
+export async function getPrevistosMes(casaId: string, competencia: string): Promise<PrevistoMes[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: competencia });
+  if (error) throw new Error("Não foi possível carregar os previstos.");
+  return ((data ?? []) as PrevistoMes[]).sort((a, b) => a.categoria.localeCompare(b.categoria, "pt-BR"));
 }
 
 // ---------------------------------------------------------------- dívidas e metas (etapa 5)

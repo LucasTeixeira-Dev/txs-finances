@@ -7,6 +7,7 @@ vi.mock("server-only", () => ({}));
 const { gerarXlsx } = await import("../src/lib/exportar-xlsx");
 const { gerarPdf } = await import("../src/lib/exportar-pdf");
 import type { Secao } from "../src/lib/exportacao";
+import { desenharColunas, desenharMedidores, medidores } from "../src/lib/graficos";
 
 // Dados fictícios (Ana/Leo), no formato que montarExportacao entrega
 const secoes: Secao[] = [
@@ -87,5 +88,32 @@ describe("exportação pdf", () => {
     const buffer = await gerarPdf(secoes, "Nov 2026 a Dez 2026", "01/12/2026 10:00");
     expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
     expect(buffer.byteLength).toBeGreaterThan(2000);
+  }, 20000);
+});
+
+describe("exportação com gráficos", () => {
+  const graficos: Secao = {
+    id: "graficos", titulo: "Gráficos",
+    graficos: [
+      desenharColunas("Renda × saídas por mês", [{ rotulo: "Nov/26", renda: 16000, saidas: 9000 }, { rotulo: "Dez/26", renda: 16800, saidas: 12000 }]),
+      desenharMedidores("Despesas por categoria", medidores([{ nome: "Mercado", valor: 400, limite: 800 }, { nome: "Pets", valor: 1000, limite: 880 }])),
+    ],
+    tabelas: [{ colunas: [{ chave: "mes", rotulo: "Mês", tipo: "texto" }], linhas: [{ mes: "Nov/26" }] }],
+  };
+
+  it("xlsx: os gráficos entram como imagens na aba, antes da tabela", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await gerarXlsx([graficos], "Nov 2026 a Dez 2026", "agora")) as unknown as ArrayBuffer);
+    const aba = wb.getWorksheet("Gráficos")!;
+    const imagens = aba.getImages();
+    expect(imagens).toHaveLength(2);
+    const png = wb.getImage(Number(imagens[0].imageId));
+    expect(png.extension).toBe("png");
+    expect(imagens[1].range.tl.nativeRow).toBeGreaterThan(imagens[0].range.tl.nativeRow);
+  }, 20000);
+
+  it("pdf: desenha os gráficos sem erro", async () => {
+    const buffer = await gerarPdf([graficos], "Dez 2026", "agora");
+    expect(buffer.subarray(0, 5).toString()).toBe("%PDF-");
   }, 20000);
 });

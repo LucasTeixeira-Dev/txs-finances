@@ -9,7 +9,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Geração de xlsx no Route Handler de exportação: usa recursos do Node, fica fora do bundle
   // (o @react-pdf/renderer o Next já deixa de fora sozinho)
-  serverExternalPackages: ["exceljs"],
+  // @resvg/resvg-js: desenha os gráficos como PNG para o xlsx (binário nativo, também fora do bundle)
+  serverExternalPackages: ["exceljs", "@resvg/resvg-js"],
+  // A fonte dos gráficos do xlsx é lida do disco na hora: precisa ir junto no deploy da rota de exportação
+  outputFileTracingIncludes: {
+    "/exportar/arquivo": ["./node_modules/geist/dist/fonts/geist-sans/Geist-Regular.ttf", "./node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.ttf"],
+  },
   turbopack: {
     rules: {
       "*.css": {

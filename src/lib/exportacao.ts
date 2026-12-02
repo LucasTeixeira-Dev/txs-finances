@@ -1,7 +1,10 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { ROTULO_FATURA, ROTULO_ORCAMENTO } from "@/lib/cadastros";
-import { somarMeses } from "@/lib/format";
+import type { GastoCategoria, PrevistoMes, UsoPessoa } from "@/lib/dados";
+import { nomeMes, somarMeses } from "@/lib/format";
+import { desenharColunas, desenharMedidores, type Desenho } from "@/lib/graficos";
+import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos, type ResumoPeriodoLinha } from "@/lib/graficos-dados";
 
 /**
  * Monta as seções da exportação (RF23–RF25) a partir das MESMAS funções do banco usadas no app
@@ -17,6 +20,7 @@ export const FILTROS = [
   { id: "investimentos", rotulo: "Investimentos", descricao: "Metas e contas de investimento" },
   { id: "livre", rotulo: "Dinheiro livre", descricao: "Transferências para as contas livres" },
   { id: "orcamento", rotulo: "Orçamento", descricao: "Planejado × realizado de cada mês" },
+  { id: "graficos", rotulo: "Gráficos", descricao: "Renda × saídas por mês, despesas por categoria, previstos e cartões por pessoa" },
 ] as const;
 
 export type Filtro = (typeof FILTROS)[number]["id"];
@@ -34,7 +38,8 @@ export type Tabela = {
   /** linhas de total (ex.: TOTAL do resumo) aparecem em negrito */
   chaveTotal?: string;
 };
-export type Secao = { id: Filtro; titulo: string; tabelas: Tabela[] };
+/** graficos: desenhos vetoriais (no pdf, desenhados na página; no xlsx, imagens na aba) */
+export type Secao = { id: Filtro; titulo: string; tabelas: Tabela[]; graficos?: Desenho[] };
 
 type Movimento = {
   grupo: string; competencia: string; data: string; descricao: string; categoria: string | null; conta: string | null;
@@ -297,5 +302,53 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
     });
   }
 
+  if (quer("graficos")) secoes.push(await secaoGraficos(supabase, casaId, de, ate, meses));
+
   return secoes;
+}
+
+/** Gráficos do período: as mesmas funções do Painel, somadas no período (previstos: o último mês). */
+async function secaoGraficos(supabase: Awaited<ReturnType<typeof createClient>>, casaId: string, de: string, ate: string, meses: string[]): Promise<Secao> {
+  const [resumo, uso, previstos, ...gastosMes] = await Promise.all([
+    supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate }),
+    supabase.from("vw_cartao_pessoa").select("cartao_id, cartao, responsavel_id, nome, cor, valor, compras")
+      .eq("casa_id", casaId).gte("competencia", de).lte("competencia", ate),
+    supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: ate }),
+    ...meses.map((m) => supabase.rpc("fn_gastos_mes", { p_casa: casaId, p_mes: m })),
+  ]);
+  if (resumo.error || uso.error || gastosMes.some((g) => g.error)) throw new Error("Não foi possível montar os gráficos.");
+
+  // Despesas por categoria somadas no período (gasto e planejado de cada mês)
+  const porCategoria = new Map<string, { categoria: string; total: number; planejado: number }>();
+  for (const g of gastosMes.flatMap((r) => (r.data ?? []) as GastoCategoria[])) {
+    const atual = porCategoria.get(g.categoria) ?? { categoria: g.categoria, total: 0, planejado: 0 };
+    atual.total += n(g.total) ?? 0;
+    atual.planejado += n(g.planejado) ?? 0;
+    porCategoria.set(g.categoria, atual);
+  }
+  const gastos = [...porCategoria.values()] as unknown as GastoCategoria[];
+
+  const colunas = colunasPeriodo((resumo.data ?? []) as ResumoPeriodoLinha[]);
+  const um = de === ate;
+  const graficos: Desenho[] = [
+    desenharColunas("Renda × saídas por mês", colunas),
+    desenharMedidores(`Despesas por categoria · gasto × planejado${um ? "" : " (soma do período)"}`, medidoresGastos(gastos)),
+    // Previstos: se a função ainda não existir no banco, o gráfico fica de fora (o resto sai normal)
+    ...(previstos.error ? [] : [desenharMedidores(`Previstos · caixinhas de ${nomeMes(ate)}`, medidoresPrevistos((previstos.data ?? []) as PrevistoMes[]))]),
+    desenharMedidores(`Cartões por pessoa${um ? "" : " (soma do período)"}`, medidoresCartoes((uso.data ?? []) as UsoPessoa[], um)),
+  ];
+
+  return {
+    id: "graficos", titulo: "Gráficos", graficos,
+    tabelas: [{
+      subtitulo: "Os números dos gráficos: renda × saídas por mês",
+      linhas: colunas.map((c) => ({ mes: c.rotulo, renda: c.renda, saidas: c.saidas, sobra: c.renda - c.saidas })),
+      colunas: [
+        { chave: "mes", rotulo: "Mês", tipo: "texto", largura: 10 },
+        { chave: "renda", rotulo: "Renda", tipo: "moeda" },
+        { chave: "saidas", rotulo: "Saídas", tipo: "moeda" },
+        { chave: "sobra", rotulo: "Sobra", tipo: "moeda" },
+      ],
+    }],
+  };
 }
