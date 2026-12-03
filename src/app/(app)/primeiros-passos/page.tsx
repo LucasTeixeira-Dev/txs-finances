@@ -17,8 +17,8 @@ import { FormularioCartao } from "../configuracoes/cartoes/formulario";
 import { FormularioCategoria } from "../configuracoes/categorias/formulario";
 import { FormularioConta } from "../configuracoes/contas/formulario";
 import { FormularioMembro } from "../configuracoes/formulario-membro";
-import { FormularioDivida } from "../dividas/formulario";
-import { FormularioMeta } from "../metas/formulario";
+import { FormularioDivida } from "../(dividas-e-metas)/dividas/formulario";
+import { FormularioMeta } from "../(dividas-e-metas)/metas/formulario";
 import { ocultarPrimeirosPassos } from "./actions";
 
 export const metadata: Metadata = { title: "Primeiros passos" };
@@ -91,7 +91,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/primeiros-
               {feito ? "Próximo →" : "Pular este passo →"}
             </Link>
           ) : (
-            <Link href="/painel" className={PRIMARIO}>Concluir e ir para o Painel</Link>
+            <Link href="/painel" className={PRIMARIO}>Concluir e ir para o Início</Link>
           )}
         </div>
       </Card>
@@ -99,16 +99,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/primeiros-
       <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
         {ocultosEm ? (
           <>
-            <span>O card de primeiros passos está escondido no Painel.</span>
+            <span>O card de primeiros passos está escondido no Início.</span>
             <form action={ocultarPrimeirosPassos.bind(null, false)}>
-              <button type="submit" className="text-emerald-700 underline dark:text-emerald-400">Mostrar de novo no Painel</button>
+              <button type="submit" className="text-emerald-700 underline dark:text-emerald-400">Mostrar de novo no Início</button>
             </form>
           </>
         ) : (
           <>
             <span>Já cadastrou o que precisava?</span>
             <form action={ocultarPrimeirosPassos.bind(null, true)}>
-              <button type="submit" className="text-emerald-700 underline dark:text-emerald-400">Não mostrar mais no Painel</button>
+              <button type="submit" className="text-emerald-700 underline dark:text-emerald-400">Não mostrar mais no Início</button>
             </form>
           </>
         )}
@@ -214,15 +214,16 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
         return (
           <Passo
             texto={<>
-              Rendas que se repetem todo mês, como os salários. Elas aparecem em Entrada mensal todo mês, e o botão
-              {" "}<strong>Receber</strong> confirma o valor que entrou. Vendas e freelas são lançados quando o dinheiro entra.
+              O que vocês esperam receber: o salário (<strong>fixa</strong>, mesmo valor todo mês), uma comissão
+              (<strong>variável</strong>, o valor muda) ou um freela combinado (<strong>avulsa</strong>, uma vez só). Aparece em
+              Contas do mês › A receber, e o botão <strong>Receber</strong> confirma o valor que entrou.
             </>}
             itens={itens}
-            href="/entrada-mensal"
+            href="/contas"
           >
-            <JanelaCadastro rotulo="Nova renda fixa"
-              descricao="Renda que se repete todo mês (salários). Aparece até ser removida, e o botão Receber confirma o valor que entrou.">
-              <FormularioRecorrencia tipo="receita" natureza="fixa" cartoes={[]} {...comuns} />
+            <JanelaCadastro rotulo="Nova conta a receber"
+              descricao="Escolha o tipo: fixa (salário), variável (comissão) ou avulsa (um freela combinado).">
+              <FormularioRecorrencia tipo="receita" cartoes={[]} {...comuns} />
             </JanelaCadastro>
           </Passo>
         );
@@ -230,21 +231,18 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       return (
         <Passo
           texto={<>
-            Contas que chegam todo mês. <strong>Fixa</strong>: o valor não muda (aluguel, internet, assinaturas).
-            {" "}<strong>Mensal</strong>: o valor muda (luz, água, gás) e você digita ao pagar. Elas aparecem em Contas com o
+            O que vocês têm a pagar. <strong>Fixa</strong>: o valor não muda (aluguel, internet, assinaturas).
+            {" "}<strong>Variável</strong>: se repete, mas o valor muda (luz, água, gás) e você digita ao pagar.
+            {" "}<strong>Avulsa</strong>: uma vez só (IPVA, IPTU em cota única). Elas aparecem em Contas do mês › A pagar com o
             vencimento, e o botão Pagar registra o pagamento.
           </>}
           itens={itens}
-          href="/contas"
+          href="/contas/pagar"
         >
           <div className="flex flex-wrap justify-end gap-2">
-            <JanelaCadastro rotulo="Nova conta fixa"
-              descricao="Valor fixo, se repete todo mês (aluguel, internet, assinaturas) até ser removida.">
-              <FormularioRecorrencia tipo="despesa" natureza="fixa" cartoes={ctx.opcoes.cartoes} {...comuns} />
-            </JanelaCadastro>
-            <JanelaCadastro rotulo="Nova conta mensal"
-              descricao="Valor muda todo mês (luz, água, gás): aparece como lembrete e você digita o valor ao pagar.">
-              <FormularioRecorrencia tipo="despesa" natureza="variavel" cartoes={ctx.opcoes.cartoes} {...comuns} />
+            <JanelaCadastro rotulo="Nova conta a pagar"
+              descricao="Escolha o tipo: fixa (aluguel), variável (luz) ou avulsa (IPVA).">
+              <FormularioRecorrencia tipo="despesa" cartoes={ctx.opcoes.cartoes} {...comuns} />
             </JanelaCadastro>
           </div>
         </Passo>

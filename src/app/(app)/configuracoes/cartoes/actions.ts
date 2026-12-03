@@ -58,7 +58,7 @@ export async function gerenciarCartao(id: string, _estado: EstadoForm, formData:
       tabela: "cartoes",
       campoAtivo: "ativo",
       caminho: CAMINHO,
-      emUso: "Este cartão já tem compras, faturas ou contas fixas, então não pode ser excluído. Você pode desativá-lo.",
+      emUso: "Este cartão já tem compras, faturas ou contas a pagar, então não pode ser excluído. Você pode desativá-lo.",
     },
     id,
     formData,

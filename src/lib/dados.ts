@@ -258,16 +258,19 @@ export async function getLancamentos(casaId: string, competencia: string): Promi
   return (data ?? []) as Lancamento[];
 }
 
-/** Cadastro das recorrências (contas fixas, contas mensais e rendas fixas). */
+/** Tipo de uma conta a pagar ou a receber: fixa (mesmo valor), variável (valor muda) ou avulsa (uma vez só). */
+export type NaturezaRecorrencia = "fixa" | "variavel" | "avulsa";
+
+/** Cadastro das contas a pagar e a receber (tabela recorrencias). */
 export type Recorrencia = {
-  id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel"; categoria_id: string;
+  id: string; descricao: string; tipo: "receita" | "despesa"; natureza: NaturezaRecorrencia; categoria_id: string;
   valor_previsto: Numero; dia_vencimento: number; forma: "conta" | "cartao"; conta_id: string | null;
   cartao_id: string | null; responsavel_id: string | null; inicio_mes: string; fim_mes: string | null;
 };
 
 /** C14 · uma linha por recorrência que aparece no mês, com situação calculada pelo banco. */
 export type RecorrenciaMes = {
-  recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel";
+  recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: NaturezaRecorrencia;
   categoria_id: string; forma: "conta" | "cartao"; conta_id: string | null; cartao_id: string | null;
   responsavel_id: string | null; valor_previsto: Numero; ultimo_valor: Numero; ultimo_mes: string | null;
   valor_referencia: Numero; vencimento: string; valor_realizado: Numero; diferenca: Numero;
@@ -276,7 +279,7 @@ export type RecorrenciaMes = {
   cadastro: Recorrencia;
 };
 
-/** C15 · aba Entrada mensal. */
+/** C15 · Contas do mês › A receber. */
 export type EntradaMes = {
   natureza: "fixa" | "variavel" | "avulsa"; recorrencia_id: string | null; lancamento_id: string | null;
   descricao: string; categoria_id: string; previsto: Numero; recebido: Numero; data: string; situacao: string;
@@ -437,7 +440,7 @@ export type PrevistoMes = {
 export async function getPrevistosMes(casaId: string, competencia: string): Promise<PrevistoMes[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: competencia });
-  if (error) throw new Error("Não foi possível carregar os previstos.");
+  if (error) throw new Error("Não foi possível carregar as caixinhas.");
   return ((data ?? []) as PrevistoMes[]).sort((a, b) => a.categoria.localeCompare(b.categoria, "pt-BR"));
 }
 

@@ -267,9 +267,6 @@ update membros set cor = '#BE185D' where usuario_id = :'B';
 \echo '>> espera erro: receita "fixa" sem vir de uma entrada mensal'
 insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita)
 values (:'casa', 'receita', 'x', 10, '2026-12-01', :'cj', :'c_extra', 'fixa');
-\echo '>> espera erro: renda variável como recorrência (tem que ser lançada à mão)'
-insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, conta_id, inicio_mes)
-values (:'casa', 'x', 'receita', 'variavel', :'c_extra', 1, :'cj', '2026-12-01');
 \echo '>> espera erro: responsável em conta fixa paga na conta'
 insert into recorrencias (casa_id, descricao, tipo, categoria_id, valor_previsto, dia_vencimento, conta_id, responsavel_id, inicio_mes)
 values (:'casa', 'x', 'despesa', :'c_luz', 10, 1, :'cj', :'L', '2026-12-01');
@@ -627,3 +624,73 @@ create table public.tmp_privilegios (id int);
 select ok('tabela nova também nasce sem truncate', has_table_privilege('authenticated', 'public.tmp_privilegios', 'TRUNCATE')
   or has_table_privilege('anon', 'public.tmp_privilegios', 'TRUNCATE'), false);
 drop table public.tmp_privilegios;
+
+\echo '=== Contas a pagar e a receber: fixa, variável e avulsa (migrations tipo_avulsa, pagar_e_receber, avulsa_um_mes e avulsas_pendentes)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Impostos', 'despesa') returning id as c_imp \gset
+insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Comissões', 'receita') returning id as c_com \gset
+select fixas_previstas as fx_antes, fixas_pendentes as fp_antes, entradas_previstas as en_antes from fn_resumo_mes(:'casa2', '2026-12-01') \gset
+
+-- a pagar avulsa: IPVA, uma vez só, vence 20/12
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes, fim_mes)
+values (:'casa2', 'IPVA', 'despesa', 'avulsa', :'c_imp', 1200, 20, :'cj2', '2026-12-01', '2026-12-01') returning id as r_ipva \gset
+select ok('avulsa a pagar aparece no mês dela, pendente', (select situacao || '/' || valor_referencia || '/' || vencimento
+  from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva'), 'pendente/1200.00/2026-12-20');
+select ok('avulsa não aparece no mês seguinte', (select count(*) from fn_recorrencias_mes(:'casa2', '2027-01-01') where recorrencia_id = :'r_ipva'), 0::bigint);
+select ok('avulsa entra no planejado automático da categoria', (select planejado_padrao from fn_orcamento_mes(:'casa2', '2026-12-01')
+  where bloco = 'consumo' and ref_id = :'c_imp'), 1200.00);
+select ok('avulsa não entra nas contas fixas previstas (comprometimento com fixas)', (select fixas_previstas from fn_resumo_mes(:'casa2', '2026-12-01')), :'fx_antes'::numeric);
+select ok('avulsa não paga entra nas contas pendentes do Início (migration avulsas_pendentes)', (select fixas_pendentes from fn_resumo_mes(:'casa2', '2026-12-01')), :'fp_antes'::numeric + 1200);
+select bloqueia('avulsa sem valor', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, conta_id, inicio_mes, fim_mes)
+  values (%L, %L, %L, %L, %L, 5, %L, %L, %L)', :'casa2', 'x', 'despesa', 'avulsa', :'c_imp', :'cj2', '2026-12-01', '2026-12-01'));
+select bloqueia('avulsa valendo mais de um mês', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+  values (%L, %L, %L, %L, %L, 10, 5, %L, %L)', :'casa2', 'x', 'despesa', 'avulsa', :'c_imp', :'cj2', '2026-12-01'));
+select bloqueia('avulsa não tem "novo valor a partir de"', format('select fn_reajustar_recorrencia(%L, %L, 1300)', :'r_ipva', '2026-12-01'));
+
+-- a receber avulsa: um freela combinado para 10/12 (hoje é 15/12)
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes, fim_mes)
+values (:'casa2', 'Freela site', 'receita', 'avulsa', :'c_ven', 3000, 10, :'cj2', '2026-12-01', '2026-12-01') returning id as r_free \gset
+-- a receber variável: comissão todo dia 5, valor muda
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, conta_id, inicio_mes)
+values (:'casa2', 'Comissão', 'receita', 'variavel', :'c_com', 5, :'cj2', '2026-11-01') returning id as r_com \gset
+select ok('renda avulsa atrasada se não entrou no dia', (select situacao from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_free'), 'atrasada');
+select ok('renda prevista: soma a avulsa (3000); a variável não conta antes de entrar', (select entradas_previstas from fn_resumo_mes(:'casa2', '2026-12-01')), :'en_antes'::numeric + 3000);
+select ok('variável sem recebimento: fora da renda planejada', (select count(*) from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_com'), 0::bigint);
+select bloqueia('renda variável com valor fixo', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes)
+  values (%L, %L, %L, %L, %L, 10, 5, %L, %L)', :'casa2', 'x', 'receita', 'variavel', :'c_com', :'cj2', '2026-12-01'));
+
+-- Receber as duas (o app manda a conta e a recorrência; o tipo da renda o banco põe)
+insert into lancamentos (casa_id, tipo, descricao, valor, data, competencia, conta_destino_id, categoria_id, recorrencia_id, natureza_receita)
+values (:'casa2', 'receita', 'Freela site', 3000, '2026-12-15', '2026-12-01', :'cj2', :'c_ven', :'r_free', 'fixa'),
+       (:'casa2', 'receita', 'Comissão', 800, '2026-12-05', '2026-12-01', :'cj2', :'c_com', :'r_com', 'fixa');
+select ok('recebido herda o tipo da renda', (select string_agg(descricao || ':' || natureza_receita, ',' order by descricao) from lancamentos
+  where recorrencia_id in (:'r_free', :'r_com')), 'Comissão:variavel,Freela site:avulsa');
+select ok('rendas do mês com o tipo certo', (select string_agg(natureza || ':' || situacao, ',' order by natureza) from fn_entradas_mes(:'casa2', '2026-12-01')
+  where recorrencia_id in (:'r_free', :'r_com')), 'variavel:recebida,avulsa:recebida');
+select ok('renda avulsa planejada: o valor previsto, sem contar duas vezes', (select planejado_padrao from fn_orcamento_mes(:'casa2', '2026-12-01')
+  where bloco = 'receitas' and ref_id = :'c_ven'), 3000.00);
+select ok('renda variável entra no planejado depois de recebida', (select planejado_padrao from fn_orcamento_mes(:'casa2', '2026-12-01')
+  where bloco = 'receitas' and ref_id = :'c_com'), 800.00);
+select ok('resumo: variável e avulsa recebidas nas linhas certas', (select renda_variavel || '/' || renda_avulsa from fn_resumo_mes(:'casa2', '2026-12-01')), '800.00/3000.00');
+select ok('variável: no mês seguinte mostra o último valor recebido', (select ultimo_valor || '/' || situacao from fn_recorrencias_mes(:'casa2', '2027-01-01')
+  where recorrencia_id = :'r_com'), '800.00/pendente');
+select bloqueia('receita "fixa" sem vir de uma renda fixa', format('insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita)
+  values (%L, %L, %L, 10, %L, %L, %L, %L)', :'casa2', 'receita', 'x', '2026-12-01', :'cj2', :'c_com', 'fixa'));
+reset role;
+
+\echo '=== Saldo inicial no começo do dia (migration saldo_inicio_do_dia)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+-- conta cadastrada hoje (15/12) com 1.000; no mesmo dia entram 300 e saem 100
+insert into contas (casa_id, nome, tipo, saldo_inicial, data_saldo_inicial) values (:'casa2', 'Nova', 'corrente', 1000, '2026-12-15') returning id as c_nova \gset
+select ok('conta nova: saldo = saldo inicial', (select saldo from vw_saldo_contas where id = :'c_nova'), 1000.00);
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita)
+values (:'casa2', 'receita', 'Venda no dia', 300, '2026-12-15', :'c_nova', :'c_ven', 'avulsa');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id)
+values (:'casa2', 'transferencia', 'Para a PJ', 100, '2026-12-15', :'c_nova', :'cj2');
+select ok('lançado no mesmo dia do saldo inicial já mexe no saldo', (select saldo from vw_saldo_contas where id = :'c_nova'), 1200.00);
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id, categoria_id, natureza_receita)
+values (:'casa2', 'receita', 'Venda agendada', 50, '2026-12-20', :'c_nova', :'c_ven', 'avulsa');
+select ok('agendado (data futura) ainda não mexe no saldo', (select saldo from vw_saldo_contas where id = :'c_nova'), 1200.00);
+reset role;

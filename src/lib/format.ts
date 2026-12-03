@@ -110,6 +110,15 @@ export function mesDeCampo(valor: string | null | undefined): string | null {
   return m ? `${m[1]}-${m[2]}-01` : null;
 }
 
+/** Campo de data "2026-12-15" → "2026-12-01"; null se a data não for válida (ex.: 31/02). */
+export function mesDeData(valor: string | null | undefined): string | null {
+  const m = (valor ?? "").match(/^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/);
+  if (!m) return null;
+  const dia = Number(m[3]);
+  const ultimo = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+  return dia >= 1 && dia <= ultimo ? `${m[1]}-${m[2]}-01` : null;
+}
+
 /** "2026-12-15" → "2026-12-01" (competência padrão de uma data). */
 export function mesDaData(data: string): string {
   return `${data.slice(0, 7)}-01`;

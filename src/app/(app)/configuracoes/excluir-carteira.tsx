@@ -17,7 +17,7 @@ export function ExcluirCarteira({ nome, downloads }: { nome: string; downloads: 
     <form action={acao} className="flex flex-col gap-4 text-sm">
       <p>
         Apaga a carteira <strong>{nome}</strong> para todos os membros, com tudo o que tem dentro: contas, lançamentos,
-        cartões, dívidas, metas, previstos, orçamento e histórico de alterações. <strong>Não dá para desfazer.</strong> As
+        cartões, dívidas, metas, caixinhas, planejamento e histórico de alterações. <strong>Não dá para desfazer.</strong> As
         contas de login das pessoas continuam; elas só deixam de ver esta carteira.
       </p>
 

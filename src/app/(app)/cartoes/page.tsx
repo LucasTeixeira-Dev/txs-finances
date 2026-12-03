@@ -129,6 +129,16 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
             <Linha rotulo="Pago" valor={brl(f.pago)} />
             {(num(f.pago_a_maior) ?? 0) > 0 && <Linha rotulo="Pago a maior" valor={brl(f.pago_a_maior)} />}
             <Linha rotulo="Falta pagar" valor={brl(f.falta_pagar)} destaque />
+            {f.valor_informado !== null && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Valor informado pelo banco: o total que aparece no app do banco. Enquanto estiver preenchido, ele vale no lugar do previsto.
+              </p>
+            )}
+            {(num(f.pago_a_maior) ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-zinc-500">
+                Pago a maior: vocês pagaram mais do que o valor da fatura. O banco costuma descontar a diferença na fatura seguinte.
+              </p>
+            )}
           </div>
           <div className="flex flex-col items-start gap-2">
             {falta > 0 && (
@@ -146,7 +156,7 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
                 />
               </Expansivel>
             )}
-            <Expansivel rotulo="Valor do banco">
+            <Expansivel rotulo="Informar valor do banco">
               <FormularioValor
                 acao={informarValorFatura.bind(null, f.id)}
                 rotulo="Valor que aparece no app do banco (R$)"

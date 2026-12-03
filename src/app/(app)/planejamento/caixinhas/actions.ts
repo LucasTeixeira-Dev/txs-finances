@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Previstos (caixinhas): gasto previsto por mês numa categoria de despesa.
+ * Caixinhas (tabela previstos): gasto previsto por mês numa categoria de despesa.
  * O cálculo da caixinha (aporte, acumulado, gasto, estouro) fica no banco (fn_previstos_mes, C23).
  */
 
@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 const uuid = z.uuid();
 
 function atualizarTelas() {
-  revalidatePath("/", "layout"); // Previstos, Orçamento, Gastos mensais e Painel usam a caixinha
+  revalidatePath("/", "layout"); // Caixinhas, Planejamento e Painel usam a caixinha
 }
 
 const novo = z.object({
@@ -36,15 +36,15 @@ export async function criarPrevisto(_estado: EstadoForm, formData: FormData): Pr
 
   const supabase = await createClient();
   const { error } = await supabase.from("previstos").insert({ casa_id: casa.id, ...dados.data });
-  if (error) return { erro: mensagemErro(error, "Já existe um previsto nessa categoria."), valores };
+  if (error) return { erro: mensagemErro(error, "Já existe uma caixinha nessa categoria."), valores };
   atualizarTelas();
-  return { ok: "Previsto cadastrado!" };
+  return { ok: "Caixinha cadastrada!" };
 }
 
 export async function reajustarPrevisto(id: string, _estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
   await getCasa();
   const valores = valoresDe(formData);
-  if (!uuid.safeParse(id).success) return { erro: "Previsto inválido.", valores };
+  if (!uuid.safeParse(id).success) return { erro: "Caixinha inválida.", valores };
   const valor = lerValorBR(texto(formData, "valor"));
   const mes = mesDeCampo(texto(formData, "mes"));
   if (valor === null || valor <= 0) return { erro: "Informe um valor maior que zero.", valores };
@@ -62,7 +62,7 @@ export async function reajustarPrevisto(id: string, _estado: EstadoForm, formDat
 export async function encerrarPrevisto(id: string, _estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
   const casa = await getCasa();
   const valores = valoresDe(formData);
-  if (!uuid.safeParse(id).success) return { erro: "Previsto inválido.", valores };
+  if (!uuid.safeParse(id).success) return { erro: "Caixinha inválida.", valores };
   const ultimo = mesDeCampo(texto(formData, "ultimo_mes"));
   if (!ultimo) return { erro: "Informe o último mês do previsto.", valores };
 

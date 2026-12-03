@@ -6,14 +6,14 @@ import { gerarXlsx } from "@/lib/exportar-xlsx";
 import { FUSO, mesDeCampo, mesParam, nomeMes } from "@/lib/format";
 
 /**
- * GET /exportar/arquivo?de=AAAA-MM&ate=AAAA-MM&formato=xlsx|pdf&f=resumo&f=saidas…
+ * GET /configuracoes/exportar/arquivo?de=AAAA-MM&ate=AAAA-MM&formato=xlsx|pdf&f=resumo&f=saidas…
  * Gera o arquivo na hora, com a sessão do usuário (RLS ativo), e entrega direto: nada fica guardado no servidor.
  */
 export async function GET(request: NextRequest) {
   const casa = await getCasa(); // sessão validada aqui dentro (sem login → /login)
   const params = request.nextUrl.searchParams;
   const voltar = (erro: string) => {
-    const url = new URL("/exportar", request.url);
+    const url = new URL("/configuracoes/exportar", request.url);
     params.forEach((v, k) => url.searchParams.append(k, v));
     url.searchParams.set("erro", erro);
     return NextResponse.redirect(url, 303);

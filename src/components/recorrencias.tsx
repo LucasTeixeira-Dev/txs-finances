@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * Formulários das recorrências (contas fixas, contas mensais e rendas fixas):
- * cadastrar/editar, pagar/receber no mês, novo valor a partir de um mês e remover.
+ * Formulários das contas a pagar e a receber (fixa, variável e avulsa):
+ * cadastrar/editar, pagar/receber no mês, novo valor a partir de um mês, remover e excluir.
  */
 
 import { useActionState, useId, useState } from "react";
 import { Botao, Campo, Dica, Mensagem, Selecao } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import { salvarRecorrencia } from "@/lib/acoes-recorrencias";
-import { DIAS_DO_MES, type Opcao } from "@/lib/cadastros";
+import { DIAS_DO_MES, TIPOS_RECORRENCIA, type Opcao } from "@/lib/cadastros";
 import type { Recorrencia } from "@/lib/dados";
 import { valorParaCampo } from "@/lib/format";
 
@@ -35,10 +35,18 @@ function Retorno({ estado }: { estado: EstadoForm }) {
 
 // ---------------------------------------------------------------- cadastrar / editar
 
+type Natureza = "fixa" | "variavel" | "avulsa";
+
+const EXEMPLO: Record<"receita" | "despesa", Record<Natureza, string>> = {
+  receita: { fixa: "Ex.: Salário", variavel: "Ex.: Comissão", avulsa: "Ex.: Freela do site" },
+  despesa: { fixa: "Ex.: Aluguel", variavel: "Ex.: Luz", avulsa: "Ex.: IPVA" },
+};
+
 type PropsRecorrencia = {
   recorrencia?: Recorrencia;
   tipo: "receita" | "despesa";
-  natureza: "fixa" | "variavel";
+  /** tipo já escolhido (edição); no cadastro novo, a pessoa escolhe */
+  natureza?: Natureza;
   categorias: Opcao[];
   contas: Opcao[];
   cartoes: Opcao[];
@@ -48,39 +56,60 @@ type PropsRecorrencia = {
   mesPadrao: string;
 };
 
+/** Cadastro de uma conta a pagar ou a receber: fixa, variável ou avulsa. */
 export function FormularioRecorrencia(props: PropsRecorrencia) {
-  const { recorrencia: r, tipo, natureza, categorias, contas, cartoes, membros, usuarioId, mesPadrao } = props;
+  const { recorrencia: r, tipo, categorias, contas, cartoes, membros, usuarioId, mesPadrao } = props;
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(salvarRecorrencia, undefined);
   const p = useId();
   const v = estado?.valores;
   const [forma, setForma] = useState<string>(r?.forma ?? v?.forma ?? "conta");
+  const [natureza, setNatureza] = useState<Natureza>(r?.natureza ?? props.natureza ?? (v?.natureza as Natureza | undefined) ?? "fixa");
   const receita = tipo === "receita";
+  const avulsa = natureza === "avulsa";
+  const dataAvulsa = r && r.natureza === "avulsa" ? `${r.inicio_mes.slice(0, 7)}-${String(r.dia_vencimento).padStart(2, "0")}` : "";
 
   return (
     <form action={acao} className="flex flex-col gap-4">
-      {r ? <input type="hidden" name="id" value={r.id} /> : (
-        <>
-          <input type="hidden" name="tipo" value={tipo} />
-          <input type="hidden" name="natureza" value={natureza} />
-        </>
+      {r ? <input type="hidden" name="id" value={r.id} /> : <input type="hidden" name="tipo" value={tipo} />}
+      {!r && (
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="mb-1 font-medium text-zinc-700 dark:text-zinc-300">Tipo</legend>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {TIPOS_RECORRENCIA.map((t) => (
+              <label key={t.valor} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 ${
+                natureza === t.valor ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40" : "border-zinc-300 dark:border-zinc-700"}`}>
+                <input type="radio" name="natureza" value={t.valor} checked={natureza === t.valor}
+                  onChange={() => setNatureza(t.valor)} className="mt-0.5 accent-emerald-700" />
+                <span className="flex flex-col">
+                  <span className="font-medium">{t.rotulo}</span>
+                  <span className="text-xs text-zinc-500">{t.explica}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Descrição" id={`${p}-descricao`} name="descricao" required maxLength={80}
-          placeholder={receita ? "Ex.: Salário" : natureza === "fixa" ? "Ex.: Aluguel" : "Ex.: Luz"}
-          defaultValue={v?.descricao ?? r?.descricao ?? ""} />
+          placeholder={EXEMPLO[tipo][natureza]} defaultValue={v?.descricao ?? r?.descricao ?? ""} />
         <Selecao rotulo="Categoria" id={`${p}-categoria`} name="categoria_id" required defaultValue={v?.categoria_id ?? r?.categoria_id ?? ""}>
           <option value="" disabled>{categorias.length ? "Escolha" : "Cadastre uma categoria em Configurações"}</option>
           <Opcoes opcoes={categorias} />
         </Selecao>
-        {!r && natureza === "fixa" && (
+        {((!r && natureza === "fixa") || avulsa) && (
           <Campo rotulo="Valor (R$)" id={`${p}-valor`} name="valor_previsto" required inputMode="decimal" placeholder="0,00"
-            defaultValue={v?.valor_previsto ?? ""} />
+            defaultValue={v?.valor_previsto ?? (r ? valorParaCampo(r.valor_previsto) : "")} />
         )}
-        <Selecao rotulo={receita ? "Dia em que costuma entrar" : "Dia de vencimento"} id={`${p}-dia`} name="dia_vencimento" required
-          defaultValue={v?.dia_vencimento ?? r?.dia_vencimento ?? ""}>
-          <option value="" disabled>Escolha</option>
-          {DIAS_DO_MES.map((d) => <option key={d} value={d}>{d}</option>)}
-        </Selecao>
+        {avulsa ? (
+          <Campo rotulo={receita ? "Data em que deve entrar" : "Data de vencimento"} id={`${p}-vencimento`} name="vencimento"
+            type="date" required defaultValue={v?.vencimento ?? dataAvulsa} />
+        ) : (
+          <Selecao rotulo={receita ? "Dia em que costuma entrar" : "Dia de vencimento"} id={`${p}-dia`} name="dia_vencimento" required
+            defaultValue={v?.dia_vencimento ?? r?.dia_vencimento ?? ""}>
+            <option value="" disabled>Escolha</option>
+            {DIAS_DO_MES.map((d) => <option key={d} value={d}>{d}</option>)}
+          </Selecao>
+        )}
         {!receita && !r && (
           <Selecao rotulo="Paga com" id={`${p}-forma`} name="forma" value={forma} onChange={(e) => setForma(e.target.value)}>
             <option value="conta">Conta (Pix, boleto, débito)</option>
@@ -104,14 +133,24 @@ export function FormularioRecorrencia(props: PropsRecorrencia) {
             </Selecao>
           </>
         )}
-        <Campo rotulo="Aparece a partir de" id={`${p}-inicio`} name="inicio_mes" type="month" required
-          defaultValue={v?.inicio_mes ?? (r ? r.inicio_mes.slice(0, 7) : mesPadrao)} />
+        {!avulsa && (
+          <Campo rotulo="Aparece a partir de" id={`${p}-inicio`} name="inicio_mes" type="month" required
+            defaultValue={v?.inicio_mes ?? (r ? r.inicio_mes.slice(0, 7) : mesPadrao)} />
+        )}
       </div>
       {r && natureza === "fixa" && <Dica>Para mudar o valor, use &quot;Novo valor a partir de&quot;: os meses anteriores ficam como estavam.</Dica>}
-      {!r && natureza === "variavel" && <Dica>Conta mensal não tem valor fixo: aparece todo mês como lembrete e você digita o valor ao pagar.</Dica>}
+      {!r && natureza === "variavel" && (
+        <Dica>
+          Aparece todo mês como lembrete, sem valor: você digita quanto foi ao {receita ? "receber" : "pagar"}, e o último valor fica de referência.
+          {receita && " Ela só entra na renda planejada depois de recebida."}
+        </Dica>
+      )}
+      {!r && avulsa && (
+        <Dica>Aparece só no mês da data, com o botão {receita ? "Receber" : "Pagar"}{receita ? "" : " e o aviso de vencimento"}. Se já {receita ? "entrou" : "pagou"}, lance direto em Lançamentos.</Dica>
+      )}
       <Retorno estado={estado} />
       <Botao type="submit" disabled={pendente} className="self-start">
-        {pendente ? "Salvando…" : r ? "Salvar alterações" : receita ? "Cadastrar renda" : "Cadastrar conta"}
+        {pendente ? "Salvando…" : r ? "Salvar alterações" : receita ? "Cadastrar conta a receber" : "Cadastrar conta a pagar"}
       </Botao>
     </form>
   );
@@ -145,7 +184,8 @@ export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo rotulo="Valor (R$)" id={`${p}-valor`} name="valor" required inputMode="decimal" placeholder="0,00"
           defaultValue={v?.valor ?? valorPadrao} />
-        <Campo rotulo={receita ? "Data em que entrou" : "Data do pagamento"} id={`${p}-data`} name="data" type="date" required
+        {/* botão próprio (Guardar/Resgatar da meta) não é pagamento nem recebimento */}
+        <Campo rotulo={botao ? "Data" : receita ? "Data em que entrou" : "Data do pagamento"} id={`${p}-data`} name="data" type="date" required
           defaultValue={v?.data ?? dataPadrao} />
         {forma === "conta" ? (
           <Selecao rotulo={receita ? "Conta onde entrou" : "Conta de onde saiu"} id={`${p}-conta`} name="conta_id" required
@@ -200,6 +240,19 @@ export function FormularioRemocao({ acao: acaoServidor, mesPadrao, dica }: { aca
       <Dica>{dica}</Dica>
       <Retorno estado={estado} />
       <Botao type="submit" variante="secundario" disabled={pendente} className="self-start">{pendente ? "Removendo…" : "Remover"}</Botao>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- excluir (avulsa)
+
+export function FormularioExclusao({ acao: acaoServidor, dica }: { acao: Acao; dica: string }) {
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
+  return (
+    <form action={acao} className="flex flex-col gap-3">
+      <Dica>{dica}</Dica>
+      <Retorno estado={estado} />
+      <Botao type="submit" variante="secundario" disabled={pendente} className="self-start">{pendente ? "Excluindo…" : "Excluir"}</Botao>
     </form>
   );
 }

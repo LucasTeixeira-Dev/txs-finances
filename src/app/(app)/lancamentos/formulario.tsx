@@ -19,7 +19,7 @@ export type OpcoesLancamento = {
 
 type Props = {
   lancamento?: Lancamento;
-  /** tipos oferecidos na criação (a Entrada mensal só oferece receita) */
+  /** tipos oferecidos na criação (Contas do mês › A receber só oferece receita) */
   tipos?: TipoRapido[];
   opcoes: OpcoesLancamento;
   hoje: string;
@@ -86,11 +86,10 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
           </Selecao>
         )}
         {tipo === "receita" && !deRecorrencia && (
-          <Selecao rotulo="Essa receita é" id={`${p}-natureza`} name="natureza_receita" required
-            defaultValue={v?.natureza_receita ?? l?.natureza_receita ?? ""}>
-            <option value="" disabled>Escolha</option>
-            <option value="variavel">Variável (vendas, comissões…)</option>
-            <option value="avulsa">Avulsa (um freela pontual…)</option>
+          <Selecao rotulo="Tipo de entrada" id={`${p}-natureza`} name="natureza_receita"
+            defaultValue={v?.natureza_receita ?? l?.natureza_receita ?? "avulsa"}>
+            <option value="avulsa">Outra entrada (um freela, um presente…)</option>
+            <option value="variavel">Renda que varia todo mês (vendas, comissões…)</option>
           </Selecao>
         )}
         <Campo rotulo="Observação (opcional)" id={`${p}-obs`} name="observacao" maxLength={500}
@@ -101,9 +100,9 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
         <Dica>Transferência entre contas da carteira não é receita nem despesa. Para a conta livre de alguém, é o dinheiro livre do mês.</Dica>
       )}
       {tipo === "receita" && !deRecorrencia && (
-        <Dica>Salários e outras rendas que se repetem são cadastrados como renda fixa na aba Entrada mensal.</Dica>
+        <Dica>Salário e o que vocês esperam receber são cadastrados uma vez em Contas do mês › A receber.</Dica>
       )}
-      {deRecorrencia && <Dica>Este lançamento veio de uma conta fixa/mensal ou renda fixa e continua no mês em que foi pago.</Dica>}
+      {deRecorrencia && <Dica>Este lançamento veio de Contas do mês (a pagar ou a receber) e continua no mês em que foi pago ou recebido.</Dica>}
       {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
       {estado?.ok && <Mensagem tipo="ok">{estado.ok}</Mensagem>}
       <Botao type="submit" disabled={pendente} className="self-start">

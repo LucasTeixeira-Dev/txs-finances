@@ -50,7 +50,7 @@ export function FormularioConta({ conta, membros, hoje }: Props) {
       <Dica>
         {livre
           ? "Conta livre é o dinheiro pessoal de cada um: o app registra o que vai para ela, mas não controla o saldo."
-          : "O saldo inicial é o saldo no fim do dia escolhido. A partir daí, o saldo é calculado pelos lançamentos."}
+          : "O saldo inicial é o saldo no começo do dia escolhido. Tudo o que você lançar a partir dele mexe no saldo."}
       </Dica>
       {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
       {estado?.ok && <Mensagem tipo="ok">{estado.ok}</Mensagem>}

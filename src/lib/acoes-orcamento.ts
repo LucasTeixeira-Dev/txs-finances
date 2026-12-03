@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * Planejado do orçamento (C16), editado tanto na aba Orçamento quanto em Gastos mensais (RF18j).
+ * Planejado do orçamento (C16), editado na aba Planejamento (RF18j).
  * Valor vazio = volta ao padrão do bloco (ex.: soma das contas fixas da categoria).
  */
 

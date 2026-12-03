@@ -45,9 +45,9 @@ export const TIPOS_HISTORICO = [
   { valor: "lancamentos", rotulo: "Lançamentos", tabelas: ["lancamentos"] },
   { valor: "compras", rotulo: "Compras no cartão", tabelas: ["compras_cartao"] },
   { valor: "faturas", rotulo: "Faturas", tabelas: ["faturas"] },
-  { valor: "recorrencias", rotulo: "Contas fixas e entradas", tabelas: ["recorrencias"] },
-  { valor: "previstos", rotulo: "Previstos", tabelas: ["previstos"] },
-  { valor: "orcamento", rotulo: "Orçamento", tabelas: ["orcamento_itens"] },
+  { valor: "recorrencias", rotulo: "Contas a pagar e a receber", tabelas: ["recorrencias"] },
+  { valor: "previstos", rotulo: "Caixinhas", tabelas: ["previstos"] },
+  { valor: "orcamento", rotulo: "Planejamento", tabelas: ["orcamento_itens"] },
   { valor: "dividas", rotulo: "Dívidas", tabelas: ["dividas", "movimentos_divida"] },
   { valor: "metas", rotulo: "Metas", tabelas: ["metas"] },
   { valor: "contas", rotulo: "Contas", tabelas: ["contas"] },
@@ -103,7 +103,7 @@ const ID: Record<string, keyof NomesHistorico> = {
 
 const ROTULO_ENUM: Record<string, Record<string, string>> = {
   status: { efetivado: "ativo", cancelado: "cancelado", previsto: "previsto" },
-  natureza: { fixa: "fixa", variavel: "variável" },
+  natureza: { fixa: "fixa", variavel: "variável", avulsa: "avulsa" },
   natureza_receita: Object.fromEntries(Object.entries(ROTULO_NATUREZA_RECEITA).map(([k, v]) => [k, v.toLowerCase()])),
   forma: { conta: "conta", cartao: "cartão" },
   alvo: { categoria: "categoria", divida: "dívida", meta: "meta", livre: "dinheiro livre" },
@@ -140,7 +140,7 @@ function oQue(tabela: string, l: Linha): string {
     case "contas": return "a conta";
     case "cartoes": return "o cartão";
     case "categorias": return "a categoria";
-    case "recorrencias": return l.tipo === "receita" ? "a entrada mensal" : l.natureza === "variavel" ? "a conta mensal" : "a conta fixa";
+    case "recorrencias": return `${l.tipo === "receita" ? "a renda" : "a conta"} ${l.natureza === "variavel" ? "variável" : l.natureza === "avulsa" ? "avulsa" : "fixa"}`;
     case "faturas": return "a fatura";
     case "compras_cartao": return "a compra";
     case "dividas": return "a dívida";
@@ -148,7 +148,7 @@ function oQue(tabela: string, l: Linha): string {
     case "metas": return "a meta";
     case "orcamento_itens": return "o planejamento de";
     case "membros": return "o membro";
-    case "previstos": return "o previsto de";
+    case "previstos": return "a caixinha de";
     default: return "o registro";
   }
 }

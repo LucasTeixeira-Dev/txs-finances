@@ -27,7 +27,7 @@ export function FormularioPrevisto({ categorias, mesPadrao }: { categorias: Opca
         o mês seguinte. Numa categoria principal, as subcategorias entram junto.
       </Dica>
       <Retorno estado={estado} />
-      <Botao type="submit" disabled={pendente} className="self-start">{pendente ? "Salvando…" : "Cadastrar previsto"}</Botao>
+      <Botao type="submit" disabled={pendente} className="self-start">{pendente ? "Salvando…" : "Cadastrar caixinha"}</Botao>
     </form>
   );
 }

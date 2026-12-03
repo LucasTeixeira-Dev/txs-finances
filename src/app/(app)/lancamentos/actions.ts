@@ -50,14 +50,15 @@ export async function salvarLancamento(_estado: EstadoForm, formData: FormData):
     conta_origem_id: opcional(formData, "conta_origem_id"),
     conta_destino_id: opcional(formData, "conta_destino_id"),
     categoria_id: opcional(formData, "categoria_id"),
-    natureza_receita: opcional(formData, "natureza_receita"),
+    // Sem escolha, a receita entra como "outra entrada" (avulsa)
+    natureza_receita: opcional(formData, "natureza_receita") ?? (formData.get("tipo") === "receita" ? "avulsa" : null),
     observacao: opcional(formData, "observacao"),
   });
   if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
   const d = dados.data;
   const supabase = await createClient();
 
-  // Na edição, o tipo e o vínculo com conta fixa/entrada mensal não mudam
+  // Na edição, o tipo e o vínculo com a conta a pagar/receber não mudam
   const atual = d.id
     ? (await supabase.from("lancamentos").select("tipo, recorrencia_id").eq("casa_id", casa.id).eq("id", d.id).maybeSingle()).data
     : null;

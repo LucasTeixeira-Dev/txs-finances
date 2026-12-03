@@ -6,7 +6,7 @@ const completo: Contagens = { membros: 2, contas: 3, cartoes: 1, categorias: 10,
 
 describe("primeiros passos (RF05)", () => {
   it("8 passos, na ordem do requisito", () => {
-    expect(PASSOS.map((p) => p.chave)).toEqual(["membros", "contas", "cartoes", "categorias", "contasFixas", "entradas", "dividas", "metas"]);
+    expect(PASSOS.map((p) => p.chave)).toEqual(["membros", "contas", "cartoes", "categorias", "entradas", "contasFixas", "dividas", "metas"]);
   });
 
   it("membros só conta com a segunda pessoa; os outros, com um cadastro", () => {

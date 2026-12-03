@@ -1,7 +1,8 @@
 "use server";
 
 /**
- * Server Actions das recorrências: contas fixas, contas mensais (aba Contas) e rendas fixas (Entrada mensal).
+ * Server Actions das contas a pagar e a receber (tabela recorrencias, aba Contas do mês):
+ * fixa (mesmo valor todo mês), variável (repete, valor muda) e avulsa (uma vez só, com valor e data).
  * Recorrência não gera registros: aparece por cálculo (C14). Pagar/receber cria o lançamento
  * (ou a compra 1× no cartão) vinculado a ela naquele mês.
  */
@@ -10,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { contasLivres, mensagemErro, opcional, texto, valoresDe, type EstadoForm } from "@/lib/acoes";
 import { getCasa, getUsuario, type Recorrencia } from "@/lib/dados";
-import { lerValorBR, mesDeCampo } from "@/lib/format";
+import { lerValorBR, mesDeCampo, mesDeData } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 const uuid = z.uuid();
@@ -28,7 +29,7 @@ async function buscarRecorrencia(casaId: string, id: string): Promise<Recorrenci
 }
 
 function atualizarTelas() {
-  revalidatePath("/", "layout"); // Contas, Entrada mensal, Lançamentos e Painel usam os mesmos dados
+  revalidatePath("/", "layout"); // Contas do mês, Lançamentos e Início usam os mesmos dados
 }
 
 // ---------------------------------------------------------------- cadastrar e editar
@@ -45,7 +46,7 @@ const cadastro = z.object({
 
 const nova = cadastro.extend({
   tipo: z.enum(["receita", "despesa"]),
-  natureza: z.enum(["fixa", "variavel"]),
+  natureza: z.enum(["fixa", "variavel", "avulsa"], "Escolha o tipo: fixa, variável ou avulsa."),
   forma: z.enum(["conta", "cartao"], "Escolha conta ou cartão."),
   valor_previsto: z.number("Valor inválido. Use o formato 1.234,56.").positive("O valor precisa ser maior que zero.").nullable(),
 });
@@ -64,11 +65,26 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
     inicio_mes: mesDeCampo(texto(formData, "inicio_mes")) ?? "",
   };
   const supabase = await createClient();
+  // Avulsa: uma data só (vencimento). Dela saem o mês (início = fim) e o dia.
+  const vencimento = texto(formData, "vencimento");
+  const naturezaInformada = formData.get("natureza");
+  const avulsaNova = !id && naturezaInformada === "avulsa";
+  if (avulsaNova || (id && vencimento)) {
+    const mes = mesDeData(vencimento);
+    if (!mes) return { erro: "Informe a data.", valores };
+    base.inicio_mes = mes;
+    base.dia_vencimento = String(Number(vencimento.slice(8, 10)));
+  }
 
-  // Edição: tipo, natureza, forma e valor não mudam aqui (valor muda por "Novo valor a partir de")
+  // Edição: tipo, natureza e forma não mudam aqui. Fixa muda de valor por "Novo valor a partir de";
+  // avulsa muda o valor e a data aqui mesmo (ela só existe num mês).
   if (id) {
     const atual = await buscarRecorrencia(casa.id, id);
     if (!atual) return { erro: "Conta não encontrada.", valores };
+    const avulsa = atual.natureza === "avulsa";
+    if (avulsa && !vencimento) return { erro: "Informe a data.", valores };
+    const valorAvulsa = avulsa ? lerValorBR(texto(formData, "valor_previsto")) : null;
+    if (avulsa && (valorAvulsa === null || valorAvulsa <= 0)) return { erro: "Informe um valor maior que zero.", valores };
     const dados = cadastro.safeParse(base);
     if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
     const d = dados.data;
@@ -79,6 +95,7 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
       .from("recorrencias")
       .update({
         descricao: d.descricao, categoria_id: d.categoria_id, dia_vencimento: d.dia_vencimento, inicio_mes: d.inicio_mes,
+        ...(avulsa ? { fim_mes: d.inicio_mes, valor_previsto: valorAvulsa } : {}),
         conta_id: atual.forma === "conta" ? d.conta_id : null,
         cartao_id: atual.forma === "cartao" ? d.cartao_id : null,
         responsavel_id: atual.forma === "cartao" ? d.responsavel_id : null,
@@ -100,9 +117,9 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
   });
   if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
   const d = dados.data;
-  if (d.tipo === "receita" && d.natureza !== "fixa") return { erro: "Renda variável e avulsa são lançadas à mão.", valores };
-  if (d.natureza === "fixa" && d.valor_previsto === null) return { erro: "Informe o valor.", valores };
-  if (d.tipo === "receita" && !d.conta_id) return { erro: "Escolha a conta onde a renda entra.", valores };
+  const comValor = d.natureza !== "variavel"; // fixa e avulsa têm valor; a variável é digitada ao pagar/receber
+  if (comValor && d.valor_previsto === null) return { erro: "Informe o valor.", valores };
+  if (d.tipo === "receita" && !d.conta_id) return { erro: "Escolha a conta onde o dinheiro entra.", valores };
   const erroForma = conferirForma(d.tipo, d.forma, d.conta_id, d.cartao_id);
   if (erroForma) return { erro: erroForma, valores };
   if (await usaContaLivre(casa.id, d.conta_id)) return { erro: "Use uma conta do pote, não a conta livre.", valores };
@@ -113,17 +130,18 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
     tipo: d.tipo,
     natureza: d.natureza,
     categoria_id: d.categoria_id,
-    valor_previsto: d.natureza === "fixa" ? d.valor_previsto : null,
+    valor_previsto: comValor ? d.valor_previsto : null,
     dia_vencimento: d.dia_vencimento,
     forma: d.forma,
     conta_id: d.forma === "conta" ? d.conta_id : null,
     cartao_id: d.forma === "cartao" ? d.cartao_id : null,
     responsavel_id: d.forma === "cartao" ? d.responsavel_id : null,
     inicio_mes: d.inicio_mes,
+    fim_mes: d.natureza === "avulsa" ? d.inicio_mes : null,
   });
   if (error) return { erro: mensagemErro(error, "Já existe uma conta assim."), valores };
   atualizarTelas();
-  return { ok: d.tipo === "receita" ? "Renda fixa cadastrada!" : "Conta cadastrada!" };
+  return { ok: d.tipo === "receita" ? "Conta a receber cadastrada!" : "Conta a pagar cadastrada!" };
 }
 
 function conferirForma(tipo: string, forma: string, contaId: string | null, cartaoId: string | null): string | null {
@@ -194,7 +212,7 @@ export async function pagarRecorrencia(id: string, competencia: string, _estado:
       conta_destino_id: r.tipo === "receita" ? d.conta_id : null,
       categoria_id: r.categoria_id,
       recorrencia_id: r.id,
-      natureza_receita: r.tipo === "receita" ? "fixa" : null,
+      natureza_receita: r.tipo === "receita" ? r.natureza : null, // o banco confere pelo cadastro
     });
     if (error) return { erro: mensagemErro(error, jaFeito), valores };
   }
@@ -245,4 +263,20 @@ export async function removerRecorrencia(id: string, _estado: EstadoForm, formDa
   }
   atualizarTelas();
   return { ok: "Removida." };
+}
+
+// ---------------------------------------------------------------- excluir (avulsa: existe num mês só)
+
+export async function excluirRecorrencia(id: string): Promise<EstadoForm> {
+  const casa = await getCasa(); // revalida a sessão aqui dentro
+  const r = await buscarRecorrencia(casa.id, id);
+  if (!r) return { erro: "Conta não encontrada." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("recorrencias").delete().eq("casa_id", casa.id).eq("id", id);
+  if (error?.code === "23503") {
+    return { erro: `Ela já foi ${r.tipo === "receita" ? "recebida" : "paga"}. Para desfazer, cancele o lançamento em Lançamentos antes de excluir.` };
+  }
+  if (error) return { erro: mensagemErro(error, "") };
+  atualizarTelas();
+  return { ok: "Excluída." };
 }

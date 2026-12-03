@@ -82,6 +82,19 @@ export function Dica({ children }: { children: ReactNode }) {
   return <p className="text-xs text-zinc-500">{children}</p>;
 }
 
+/** "O que é isso?" que abre uma explicação curta de um número (fechado por padrão). */
+export function OQueE({ children }: { children: ReactNode }) {
+  return (
+    <details className="mt-2">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-emerald-700 hover:underline dark:text-emerald-400 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="inline-flex size-4 items-center justify-center rounded-full border border-current text-[10px] font-bold">?</span>
+        O que é isso?
+      </summary>
+      <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{children}</p>
+    </details>
+  );
+}
+
 /** Etiqueta de situação: sempre com texto (nunca só cor). */
 export function Etiqueta({ children }: { children: ReactNode }) {
   return (

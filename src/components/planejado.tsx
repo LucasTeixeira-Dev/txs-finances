@@ -16,8 +16,8 @@ export const ALVO_DO_BLOCO: Record<LinhaOrcamento["bloco"], AlvoOrcamento> = {
 };
 
 const ORIGEM_PADRAO: Partial<Record<LinhaOrcamento["bloco"], string>> = {
-  receitas: "rendas fixas + variáveis/avulsas já lançadas",
-  consumo: "contas fixas da categoria ou o disponível do previsto",
+  receitas: "rendas fixas e avulsas a receber + variáveis e entradas já recebidas",
+  consumo: "contas fixas e avulsas da categoria ou o disponível da caixinha",
   dividas: "parcela combinada",
 };
 
@@ -25,14 +25,14 @@ const ORIGEM_PADRAO: Partial<Record<LinhaOrcamento["bloco"], string>> = {
 export function EditarPlanejado({ o, competencia }: { o: LinhaOrcamento; competencia: string }) {
   const padrao = num(o.planejado_padrao);
   return (
-    <Expansivel rotulo="Planejado">
+    <Expansivel rotulo="Ajustar planejado">
       <FormularioValor
         acao={definirPlanejado.bind(null, ALVO_DO_BLOCO[o.bloco], o.ref_id, competencia)}
         rotulo="Planejado deste mês (R$)"
         valorAtual={valorParaCampo(o.planejado_informado)}
         dica={padrao !== null
-          ? `Vazio = usa o padrão (${brl(padrao)}, ${ORIGEM_PADRAO[o.bloco] ?? "calculado"}).`
-          : "Vazio = sem planejamento."}
+          ? `Deixe vazio para usar o valor automático (${brl(padrao)}, ${ORIGEM_PADRAO[o.bloco] ?? "calculado"}).`
+          : "Deixe vazio para não planejar nada."}
       />
     </Expansivel>
   );

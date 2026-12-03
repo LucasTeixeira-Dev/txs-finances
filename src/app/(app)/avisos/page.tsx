@@ -43,7 +43,7 @@ async function Conteudo() {
         ))
       )}
       <p className="text-xs text-zinc-500">
-        Contas fixas e mensais ainda não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento
+        Contas a pagar (fixas, variáveis e avulsas) ainda não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento
         no mês. Avisa a partir de {DIAS_ANTES} dias antes e continua avisando o que venceu há até {DIAS_ATRASO} dias.
         Pagou, o aviso some sozinho. Toque num aviso para ir à tela onde se paga.
       </p>

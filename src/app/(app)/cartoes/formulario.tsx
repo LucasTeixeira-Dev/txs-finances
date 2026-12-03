@@ -82,7 +82,7 @@ export function FormularioCompra({ compra: c, opcoes, usuarioId, hoje }: { compr
       </details>
       {aviso && <p className="text-sm text-zinc-700 dark:text-zinc-300" aria-live="polite">{aviso}</p>}
       <Dica>Cadastrando uma compra antiga? Informe quantas parcelas já pagou: o app cria só as que faltam, cada uma na fatura certa.</Dica>
-      {c?.recorrencia_id && <Dica>Esta compra veio do &quot;Pagar&quot; de uma conta fixa ou mensal.</Dica>}
+      {c?.recorrencia_id && <Dica>Esta compra veio do &quot;Pagar&quot; de uma conta a pagar (Contas do mês).</Dica>}
       <Retorno estado={estado} />
       <Botao type="submit" disabled={pendente} className="self-start">
         {pendente ? "Salvando…" : c ? "Salvar alterações" : "Lançar compra"}

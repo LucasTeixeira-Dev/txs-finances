@@ -60,7 +60,7 @@ describe("descreverRegistro (RF26)", () => {
     expect(descreverRegistro(registro({ antes: lancamento, depois: { ...lancamento, atualizado_em: "2026-12-03T10:00:00Z" } }), nomes)).toBeNull();
   });
 
-  it("fatura (valor do banco), conta fixa x entrada mensal, previsto e membro", () => {
+  it("fatura (valor do banco), conta fixa x renda fixa, caixinha e membro", () => {
     const fatura = { id: "f1", cartao_id: "n1", competencia: "2026-12-01", valor_informado: null };
     const f = descreverRegistro(registro({ tabela: "faturas", antes: fatura, depois: { ...fatura, valor_informado: 1234.5 } }), nomes);
     expect(f?.frase).toBe("alterou a fatura “Nubank · Dez 2026”");
@@ -70,10 +70,10 @@ describe("descreverRegistro (RF26)", () => {
     expect(conta?.frase).toBe("criou a conta fixa “Aluguel”");
     expect(conta?.detalhes).toContain("tipo: Despesa"); // mesma grafia dos lançamentos
     const entrada = descreverRegistro(registro({ tabela: "recorrencias", acao: "INSERT", depois: { descricao: "Salário", tipo: "receita", natureza: "fixa" } }), nomes);
-    expect(entrada?.frase).toBe("criou a entrada mensal “Salário”");
+    expect(entrada?.frase).toBe("criou a renda fixa “Salário”");
 
     const previsto = descreverRegistro(registro({ tabela: "previstos", acao: "INSERT", depois: { categoria_id: "k2", valor: 500, inicio_mes: "2026-12-01" } }), nomes);
-    expect(previsto?.frase).toBe("criou o previsto de “Pets”");
+    expect(previsto?.frase).toBe("criou a caixinha de “Pets”");
     expect(previsto?.detalhes).toEqual([`valor: ${brl(500)}`, "a partir de: Dez 2026"]);
 
     const membro = descreverRegistro(registro({ tabela: "membros", acao: "INSERT", depois: { usuario_id: ANA, papel: "membro", cor: "#DB2777" } }), nomes);

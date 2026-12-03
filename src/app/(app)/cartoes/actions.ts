@@ -8,7 +8,7 @@ import { lerValorBR, mesDeCampo } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 function atualizarTelas() {
-  revalidatePath("/", "layout"); // Cartões, Gastos mensais, Painel e Contas usam as faturas
+  revalidatePath("/", "layout"); // Cartões, Planejamento, Início e Contas do mês usam as faturas
 }
 
 // ---------------------------------------------------------------- compras (RF12–RF14)

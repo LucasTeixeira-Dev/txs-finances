@@ -18,7 +18,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: CABECALHOS_SEGURANCA }];
   },
-  /* config options here */
+  // Endereços antigos continuam funcionando (favoritos e links salvos) depois da reorganização do menu.
+  // Temporários (307): o navegador não guarda o desvio para sempre, caso o menu mude de novo.
+  async redirects() {
+    return [
+      { source: "/exportar", destination: "/configuracoes/exportar", permanent: false },
+      { source: "/exportar/arquivo", destination: "/configuracoes/exportar/arquivo", permanent: false },
+      { source: "/entrada-mensal", destination: "/contas", permanent: false },
+      { source: "/contas/mensais", destination: "/contas/pagar", permanent: false },
+      { source: "/orcamento", destination: "/planejamento", permanent: false },
+      { source: "/gastos-mensais", destination: "/planejamento", permanent: false },
+      { source: "/previstos", destination: "/planejamento/caixinhas", permanent: false },
+    ];
+  },
   // Só no `next dev`: libera abrir pelo IP da rede local (ex.: testar no celular em http://192.168.x.x:3000).
   // Sem isso, o Next bloqueia os scripts de dev e a página fica sem interação.
   allowedDevOrigins: ["192.168.*.*"],
@@ -30,7 +42,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["exceljs", "@resvg/resvg-js"],
   // A fonte dos gráficos do xlsx é lida do disco na hora: precisa ir junto no deploy da rota de exportação
   outputFileTracingIncludes: {
-    "/exportar/arquivo": ["./node_modules/geist/dist/fonts/geist-sans/Geist-Regular.ttf", "./node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.ttf"],
+    "/configuracoes/exportar/arquivo": ["./node_modules/geist/dist/fonts/geist-sans/Geist-Regular.ttf", "./node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.ttf"],
   },
   turbopack: {
     rules: {

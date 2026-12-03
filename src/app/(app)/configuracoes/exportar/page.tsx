@@ -8,21 +8,18 @@ import { getCasa } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Exportar" };
 
-export default function PaginaExportar({ searchParams }: PageProps<"/exportar">) {
+export default function PaginaExportar({ searchParams }: PageProps<"/configuracoes/exportar">) {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Exportar</h1>
-      <Suspense fallback={<Carregando />}>
-        <Conteudo searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Carregando />}>
+      <Conteudo searchParams={searchParams} />
+    </Suspense>
   );
 }
 
 const estiloCampo =
   "h-10 rounded-lg border border-zinc-300 bg-white px-3 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100";
 
-async function Conteudo({ searchParams }: { searchParams: PageProps<"/exportar">["searchParams"] }) {
+async function Conteudo({ searchParams }: { searchParams: PageProps<"/configuracoes/exportar">["searchParams"] }) {
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   await getCasa(); // só quem é da casa chega aqui
   const params = await searchParams;
@@ -36,8 +33,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/exportar">
 
   return (
     <Card titulo="O que exportar">
-      {/* GET simples: o navegador baixa o arquivo gerado pelo Route Handler /exportar/arquivo */}
-      <form action="/exportar/arquivo" method="get" className="flex flex-col gap-5">
+      {/* GET simples: o navegador baixa o arquivo gerado pelo Route Handler /configuracoes/exportar/arquivo */}
+      <form action="/configuracoes/exportar/arquivo" method="get" className="flex flex-col gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-zinc-700 dark:text-zinc-300">Mês inicial</span>

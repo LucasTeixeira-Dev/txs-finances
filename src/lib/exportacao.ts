@@ -20,8 +20,8 @@ export const FILTROS = [
   { id: "dividas", rotulo: "Dívidas", descricao: "Pagamentos no período e posição de cada dívida" },
   { id: "investimentos", rotulo: "Investimentos", descricao: "Metas e contas de investimento" },
   { id: "livre", rotulo: "Dinheiro livre", descricao: "Transferências para as contas livres" },
-  { id: "orcamento", rotulo: "Orçamento", descricao: "Planejado × realizado de cada mês" },
-  { id: "graficos", rotulo: "Gráficos", descricao: "Renda × saídas por mês, despesas por categoria, previstos e cartões por pessoa" },
+  { id: "orcamento", rotulo: "Planejamento", descricao: "Planejado × realizado de cada mês" },
+  { id: "graficos", rotulo: "Gráficos", descricao: "Renda × saídas por mês, despesas por categoria, caixinhas e cartões por pessoa" },
 ] as const;
 
 export type Filtro = (typeof FILTROS)[number]["id"];
@@ -283,7 +283,7 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
     porMes.forEach(({ r }) => erro(r));
     const BLOCO: Record<string, string> = { receitas: "Receitas", consumo: "Consumo", dividas: "Dívidas", metas: "Metas", livre: "Dinheiro livre" };
     secoes.push({
-      id: "orcamento", titulo: "Orçamento",
+      id: "orcamento", titulo: "Planejamento",
       tabelas: [{
         colunas: [
           { chave: "competencia", rotulo: "Mês", tipo: "mes", largura: 10 },
@@ -336,7 +336,7 @@ async function secaoGraficos(supabase: Awaited<ReturnType<typeof createClient>>,
     desenharColunas("Renda × saídas por mês", colunas),
     desenharMedidores(`Despesas por categoria · gasto × planejado${um ? "" : " (soma do período)"}`, medidoresGastos(gastos)),
     // Previstos: se a função ainda não existir no banco, o gráfico fica de fora (o resto sai normal)
-    ...(previstos.error ? [] : [desenharMedidores(`Previstos · caixinhas de ${nomeMes(ate)}`, medidoresPrevistos((previstos.data ?? []) as PrevistoMes[]))]),
+    ...(previstos.error ? [] : [desenharMedidores(`Caixinhas de ${nomeMes(ate)}`, medidoresPrevistos((previstos.data ?? []) as PrevistoMes[]))]),
     desenharMedidores(`Cartões por pessoa${um ? "" : " (soma do período)"}`, medidoresCartoes((uso.data ?? []) as UsoPessoa[], um)),
   ];
 

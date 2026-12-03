@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import { Carregando } from "@/components/ui";
 import { VisaoContas } from "./visao";
 
-export const metadata: Metadata = { title: "Contas fixas" };
+export const metadata: Metadata = { title: "A receber" };
 
-export default function PaginaContasFixas({ searchParams }: PageProps<"/contas">) {
+export default function PaginaAReceber({ searchParams }: PageProps<"/contas">) {
   return (
     <Suspense fallback={<Carregando />}>
-      <VisaoContas natureza="fixa" caminho="/contas" searchParams={searchParams} />
+      <VisaoContas tipo="receita" caminho="/contas" searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  blocosDeMeses, brl, competenciaDe, dataBR, dataSugerida, lerValorBR, mesAtual, mesDaData, mesDeCampo, nomeMes, num, pct, somarMeses, valorParaCampo,
+  blocosDeMeses, brl, competenciaDe, dataBR, dataSugerida, lerValorBR, mesAtual, mesDaData, mesDeCampo, mesDeData, nomeMes, num, pct, somarMeses, valorParaCampo,
 } from "../src/lib/format";
 
 describe("format", () => {
@@ -85,5 +85,12 @@ describe("blocosDeMeses (baixar tudo antes de excluir)", () => {
       { de: "2025-01-01", ate: "2026-12-01" },
       { de: "2027-01-01", ate: "2027-01-01" },
     ]);
+  });
+  it("data de uma conta avulsa vira o mês dela; data inválida é recusada", () => {
+    expect(mesDeData("2026-12-20")).toBe("2026-12-01");
+    expect(mesDeData("2028-02-29")).toBe("2028-02-01");
+    expect(mesDeData("2027-02-29")).toBeNull();
+    expect(mesDeData("2026-12")).toBeNull();
+    expect(mesDeData("")).toBeNull();
   });
 });

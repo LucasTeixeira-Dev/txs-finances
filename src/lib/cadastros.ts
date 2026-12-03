@@ -24,6 +24,13 @@ export const ROTULO_LANCAMENTO: Record<TipoLancamento, string> = {
 
 export const ROTULO_NATUREZA_RECEITA = { fixa: "Fixa", variavel: "Variável", avulsa: "Avulsa" } as const;
 
+/** Tipos de conta a pagar/receber, com a explicação curta usada no cadastro e nas listas. */
+export const TIPOS_RECORRENCIA = [
+  { valor: "fixa", rotulo: "Fixa", grupo: "Fixas", explica: "se repete todo mês com o mesmo valor" },
+  { valor: "variavel", rotulo: "Variável", grupo: "Variáveis", explica: "se repete todo mês, mas o valor muda" },
+  { valor: "avulsa", rotulo: "Avulsa", grupo: "Avulsas", explica: "acontece uma vez só" },
+] as const;
+
 export const ROTULO_SITUACAO = { paga: "Paga", recebida: "Recebida", pendente: "Pendente", atrasada: "Atrasada" } as const;
 
 export type Opcao = { valor: string; rotulo: string };

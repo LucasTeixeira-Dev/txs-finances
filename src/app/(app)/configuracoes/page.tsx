@@ -88,6 +88,6 @@ async function downloadsCompletos(casaId: string): Promise<Download[]> {
   return blocosDeMeses(periodo.de, periodo.ate, MAX_MESES).map((b) => {
     const params = new URLSearchParams({ de: mesParam(b.de), ate: mesParam(b.ate), formato: "xlsx" });
     FILTROS.forEach((f) => params.append("f", f.id));
-    return { rotulo: b.de === b.ate ? nomeMes(b.de) : `${nomeMes(b.de)} a ${nomeMes(b.ate)}`, href: `/exportar/arquivo?${params}` };
+    return { rotulo: b.de === b.ate ? nomeMes(b.de) : `${nomeMes(b.de)} a ${nomeMes(b.ate)}`, href: `/configuracoes/exportar/arquivo?${params}` };
   });
 }

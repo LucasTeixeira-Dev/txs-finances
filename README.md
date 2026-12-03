@@ -21,13 +21,13 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 
 | Aba | O que faz |
 |---|---|
-| Painel | Resumo do mês (planejado × realizado), "disponível para gastar", indicadores e patrimônio |
-| Entrada mensal | Renda **fixa** (se repete), **variável** e **avulsa** (lançadas à mão) |
-| Gastos mensais | O que saiu no mês, por categoria: Planejado · Pago · Cartão · Total |
-| Contas | **Contas fixas** (valor fixo) e **contas mensais** (variáveis, lembrete sem valor) |
+| Início | Avisos de vencimento, "disponível para gastar", sobra, cartões, dívidas e metas; detalhes do mês recolhidos |
+| Lançamentos | Pix, boletos, receitas avulsas e transferências |
+| Contas do mês | **A receber** e **A pagar**, cada conta **fixa** (mesmo valor), **variável** (valor muda) ou **avulsa** (uma vez só) |
 | Cartões | Faturas, parcelas "x/N" na cor de quem usou, limite disponível |
-| Orçamento, Dívidas, Metas | Planejamento, prazo de quitação com juros (Price), aporte necessário |
-| Exportar | Período + xlsx ou pdf + filtros (entradas, saídas, investimentos…) |
+| Planejamento | Planejado × realizado do mês por categoria (Planejado · Pago · Cartão · Total) e as **caixinhas** |
+| Dívidas e metas | Prazo de quitação com juros (Price), aporte necessário, reserva de emergência |
+| Configurações | Membros, contas bancárias, cartões, categorias, histórico e **exportar** (xlsx ou pdf) |
 
 A especificação completa, com cada fórmula, exemplo e caso de borda, está em [`docs/requisitos-e-calculos.md`](docs/requisitos-e-calculos.md).
 
@@ -40,7 +40,7 @@ Navegador / celular
       │
  Next.js ── Server Components + Server Actions (Zod) ── proxy.ts (sessão)
       │      @supabase/ssr: sessão em cookie, chave publishable
-      │      Route Handler /exportar/arquivo → xlsx (ExcelJS) ou pdf (React-PDF), gerado na hora
+      │      Route Handler /configuracoes/exportar/arquivo → xlsx (ExcelJS) ou pdf (React-PDF), gerado na hora
       ▼
  Supabase ── Auth ── PostgreSQL (RLS, triggers, views e funções fn_* de cálculo) ── Realtime
 ```

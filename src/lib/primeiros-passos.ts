@@ -19,11 +19,11 @@ export type ChavePasso = keyof Contagens;
 
 export const PASSOS: { chave: ChavePasso; titulo: string; rotulo: string; href: string; minimo: number }[] = [
   { chave: "membros", titulo: "A outra pessoa", rotulo: "Adicionar a outra pessoa", href: "/configuracoes", minimo: 2 },
-  { chave: "contas", titulo: "Contas", rotulo: "Contas com saldo inicial", href: "/configuracoes/contas", minimo: 1 },
+  { chave: "contas", titulo: "Contas bancárias", rotulo: "Contas bancárias com saldo inicial", href: "/configuracoes/contas", minimo: 1 },
   { chave: "cartoes", titulo: "Cartões", rotulo: "Cartões", href: "/configuracoes/cartoes", minimo: 1 },
   { chave: "categorias", titulo: "Categorias", rotulo: "Categorias", href: "/configuracoes/categorias", minimo: 1 },
-  { chave: "contasFixas", titulo: "Contas fixas e mensais", rotulo: "Contas fixas e mensais", href: "/contas", minimo: 1 },
-  { chave: "entradas", titulo: "Entradas mensais", rotulo: "Entradas mensais (salários)", href: "/entrada-mensal", minimo: 1 },
+  { chave: "entradas", titulo: "Contas a receber", rotulo: "Contas a receber (salários…)", href: "/contas", minimo: 1 },
+  { chave: "contasFixas", titulo: "Contas a pagar", rotulo: "Contas a pagar (aluguel, luz…)", href: "/contas/pagar", minimo: 1 },
   { chave: "dividas", titulo: "Dívidas", rotulo: "Dívidas (se houver)", href: "/dividas", minimo: 1 },
   { chave: "metas", titulo: "Metas", rotulo: "Metas e reserva de emergência", href: "/metas", minimo: 1 },
 ];

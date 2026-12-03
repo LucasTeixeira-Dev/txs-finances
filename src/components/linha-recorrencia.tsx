@@ -1,6 +1,6 @@
 import { Etiqueta, Expansivel } from "@/components/ui";
-import { FormularioPagamento, FormularioReajuste, FormularioRecorrencia, FormularioRemocao } from "@/components/recorrencias";
-import { pagarRecorrencia, reajustarRecorrencia, removerRecorrencia } from "@/lib/acoes-recorrencias";
+import { FormularioExclusao, FormularioPagamento, FormularioReajuste, FormularioRecorrencia, FormularioRemocao } from "@/components/recorrencias";
+import { excluirRecorrencia, pagarRecorrencia, reajustarRecorrencia, removerRecorrencia } from "@/lib/acoes-recorrencias";
 import { opcoesCategoria, opcoesConta, ROTULO_SITUACAO, type Opcao } from "@/lib/cadastros";
 import { getCartoes, getCategorias, getContas, getMembros, getUsuario, type RecorrenciaMes } from "@/lib/dados";
 import { brl, dataBR, dataSugerida, hojeISO, mesParam, nomeMes, num, somarMeses, valorParaCampo } from "@/lib/format";
@@ -37,11 +37,16 @@ export async function carregarContexto(casaId: string, competencia: string, tipo
   };
 }
 
-/** Uma conta fixa, conta mensal ou renda fixa no mês: situação (C14) e as ações Pagar/Receber, Editar, Novo valor, Remover. */
+/**
+ * Uma conta a pagar ou a receber no mês: situação (C14) e as ações Pagar/Receber, Editar,
+ * Novo valor (fixa), Remover (fixa e variável: a partir de um mês) e Excluir (avulsa: existe num mês só).
+ */
 export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto }) {
   const receita = r.tipo === "receita";
   const feita = r.situacao === "paga" || r.situacao === "recebida";
   const fixa = r.natureza === "fixa";
+  const avulsa = r.natureza === "avulsa";
+  const comValor = r.natureza !== "variavel"; // fixa e avulsa têm valor previsto
   const mes = mesParam(ctx.competencia);
   const onde = r.forma === "cartao"
     ? `cartão ${ctx.nomes.cartao.get(r.cartao_id ?? "") ?? "—"}${r.responsavel_id ? ` · quem usa: ${ctx.nomes.membro.get(r.responsavel_id) ?? "—"}` : ""}`
@@ -57,16 +62,16 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
           {r.situacao === "atrasada" && <span className="text-xs text-red-700 dark:text-red-400">{receita ? "devia ter entrado em" : "venceu em"} {dataBR(r.vencimento)}</span>}
         </span>
         <span className="text-zinc-500">
-          {ctx.nomes.categoria.get(r.categoria_id) ?? "—"} · {receita ? "entra" : "vence"} dia {dataBR(r.vencimento)} · {onde}
+          {ctx.nomes.categoria.get(r.categoria_id) ?? "—"} · {receita ? "entra" : "vence"} {avulsa ? "em" : "dia"} {dataBR(r.vencimento)} · {onde}
         </span>
         <span className="tabular-nums">
-          {fixa ? <>Previsto <strong>{brl(r.valor_previsto)}</strong></> : (
+          {comValor ? <>Previsto <strong>{brl(r.valor_previsto)}</strong></> : (
             r.ultimo_valor !== null
               ? <>Último valor <strong>{brl(r.ultimo_valor)}</strong> <span className="text-zinc-500">({r.ultimo_mes ? nomeMes(r.ultimo_mes) : "—"})</span></>
-              : <span className="text-zinc-500">Sem pagamento anterior</span>
+              : <span className="text-zinc-500">{receita ? "Sem recebimento anterior" : "Sem pagamento anterior"}</span>
           )}
           {feita && <> · {receita ? "Recebido" : "Pago"} <strong>{brl(r.valor_realizado)}</strong></>}
-          {feita && fixa && diferenca !== null && diferenca !== 0 && (
+          {feita && comValor && diferenca !== null && diferenca !== 0 && (
             <span className="text-zinc-500"> ({diferenca > 0 ? "+" : "−"}{brl(Math.abs(diferenca))} do previsto)</span>
           )}
         </span>
@@ -80,12 +85,12 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
               tipo={r.tipo}
               forma={r.forma}
               descricao={r.descricao}
-              valorPadrao={fixa ? valorParaCampo(r.valor_previsto) : ""}
+              valorPadrao={comValor ? valorParaCampo(r.valor_previsto) : ""}
               dataPadrao={dataSugerida(ctx.competencia, r.vencimento, ctx.hoje)}
               contaPadrao={r.conta_id}
               contas={ctx.opcoes.contas}
               cartao={r.forma === "cartao" ? onde.replace(/^cartão /, "") : undefined}
-              dica={!fixa && r.ultimo_valor !== null ? `Referência: ${brl(r.ultimo_valor)} no último pagamento.` : undefined}
+              dica={!comValor && r.ultimo_valor !== null ? `Referência: ${brl(r.ultimo_valor)} no último ${receita ? "recebimento" : "pagamento"}.` : undefined}
             />
           </Expansivel>
         )}
@@ -107,14 +112,25 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
             <FormularioReajuste acao={reajustarRecorrencia.bind(null, r.recorrencia_id)} valorAtual={r.valor_previsto} mesPadrao={mes} />
           </Expansivel>
         )}
-        <Expansivel rotulo="Remover">
-          <FormularioRemocao
-            acao={removerRecorrencia.bind(null, r.recorrencia_id)}
-            // Já paga neste mês: aparece até este mês. Senão, até o mês anterior.
-            mesPadrao={feita ? mes : mesParam(somarMeses(ctx.competencia, -1))}
-            dica="Os meses anteriores continuam no histórico. Se ela nunca apareceu antes, sai de vez."
-          />
-        </Expansivel>
+        {avulsa ? (
+          <Expansivel rotulo="Excluir">
+            <FormularioExclusao
+              acao={excluirRecorrencia.bind(null, r.recorrencia_id)}
+              dica={feita
+                ? `Ela já foi ${receita ? "recebida" : "paga"}: cancele o lançamento em Lançamentos antes de excluir.`
+                : "Ela some deste mês. Não dá para desfazer."}
+            />
+          </Expansivel>
+        ) : (
+          <Expansivel rotulo="Remover">
+            <FormularioRemocao
+              acao={removerRecorrencia.bind(null, r.recorrencia_id)}
+              // Já paga neste mês: aparece até este mês. Senão, até o mês anterior.
+              mesPadrao={feita ? mes : mesParam(somarMeses(ctx.competencia, -1))}
+              dica="Os meses anteriores continuam no histórico. Se ela nunca apareceu antes, sai de vez."
+            />
+          </Expansivel>
+        )}
       </div>
     </li>
   );

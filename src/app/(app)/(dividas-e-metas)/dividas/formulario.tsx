@@ -19,7 +19,7 @@ export function FormularioDivida({ divida: d, hoje }: { divida?: Divida; hoje: s
     <form action={acao} className="flex flex-col gap-4">
       {d && <input type="hidden" name="id" value={d.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo rotulo="Credor (para quem deve)" id={`${p}-credor`} name="credor" required maxLength={80} placeholder="Ex.: IPVA, Banco X, Fulano"
+        <Campo rotulo="Credor (para quem deve)" id={`${p}-credor`} name="credor" required maxLength={80} placeholder="Ex.: Banco X, Fulano, IPVA atrasado"
           defaultValue={v?.credor ?? d?.credor ?? ""} />
         <Selecao rotulo="Tipo de credor" id={`${p}-tipo`} name="tipo_credor" defaultValue={v?.tipo_credor ?? d?.tipo_credor ?? "outro"}>
           {TIPOS_CREDOR.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}

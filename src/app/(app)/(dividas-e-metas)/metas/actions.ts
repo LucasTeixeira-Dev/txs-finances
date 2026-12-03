@@ -8,7 +8,7 @@ import { lerValorBR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 function atualizarTelas() {
-  revalidatePath("/", "layout"); // Metas, Gastos mensais, Orçamento e Painel (reserva de emergência)
+  revalidatePath("/", "layout"); // Metas, Planejamento e Início (reserva de emergência)
 }
 
 // ---------------------------------------------------------------- cadastro (RF20)

@@ -31,11 +31,11 @@ export default function PaginaComoUsar() {
       <Secao n={1}>
         <ul className="flex flex-col gap-2">
           <Item><strong>Pote único:</strong> a renda de quem participa da carteira entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Todos veem exatamente os mesmos números.</Item>
-          <Item><strong>Carteiras separadas:</strong> a casa, a empresa e os investimentos podem ser carteiras diferentes, cada uma com contas, cartões e categorias próprios. Troque a carteira ativa no seletor do menu; nada se mistura entre elas.</Item>
-          <Item><strong>Nada é criado sozinho:</strong> categorias, contas e orçamentos são cadastrados por vocês. A plataforma só gera o que vem de algo que vocês lançaram (por exemplo, as parcelas de uma compra).</Item>
+          <Item><strong>Carteiras separadas:</strong> a casa, a empresa e os investimentos podem ser carteiras diferentes, cada uma com contas, cartões e categorias próprios. Troque a carteira ativa no bloco da conta (no celular, tocando na sua foto no topo); nada se mistura entre elas.</Item>
+          <Item><strong>Nada é criado sozinho:</strong> categorias, contas e planejamentos são cadastrados por vocês. A plataforma só gera o que vem de algo que vocês lançaram (por exemplo, as parcelas de uma compra).</Item>
           <Item><strong>Nada contado em dobro:</strong> a compra no cartão é o gasto; pagar a fatura é só o dinheiro saindo da conta. Transferir entre contas de vocês não é receita nem despesa.</Item>
           <Item><strong>Tudo se recalcula na hora,</strong> como numa planilha. Se a Ana lança algo no celular, a tela do Leo se atualiza sozinha.</Item>
-          <Item><strong>O seletor de mês</strong> (◀ mês ▶) no topo das telas muda tudo para aquele mês. Gastos no cartão contam no mês em que a fatura <em>vence</em>.</Item>
+          <Item><strong>O seletor de mês</strong> (◀ mês ▶) no topo das telas muda tudo para aquele mês, e o mês escolhido continua ao trocar de aba. Gastos no cartão contam no mês em que a fatura <em>vence</em>.</Item>
           <Item><strong>A cor de cada pessoa</strong> é fixa e aparece só nas compras de cartão, para saber quem usou. A situação (paga, atrasada, estourado…) sempre aparece escrita, nunca só pela cor.</Item>
         </ul>
       </Secao>
@@ -44,21 +44,23 @@ export default function PaginaComoUsar() {
         <p className="mb-3">
           Faça nesta ordem. O <Link href="/primeiros-passos" className="text-emerald-700 underline dark:text-emerald-400">assistente
           de primeiros passos</Link> guia um passo de cada vez, e cada um pode ser pulado e retomado depois. Enquanto falta algo,
-          o Painel mostra o que ainda falta (ou toque em <strong>Não mostrar mais</strong> para esconder; o assistente continua
+          o Início mostra o que ainda falta (ou toque em <strong>Não mostrar mais</strong> para esconder; o assistente continua
           aqui).
         </p>
         <Passos>
           <Passo titulo="Perfil" href="/perfil">
-            Confira seu nome completo: é ele que aparece para os outros membros e nas compras de cartão.
+            Confira seu nome completo: é ele que aparece para os outros membros e nas compras de cartão. O Perfil, a troca de
+            carteira, esta Ajuda e o Sair ficam no bloco da conta, no fim do menu (no celular, toque na sua foto no topo).
           </Passo>
           <Passo titulo="Membros" href="/configuracoes">
             Um admin da carteira adiciona a outra pessoa pelo e-mail. Antes, ela precisa <strong>criar a própria conta</strong> no
             login e, na tela de boas-vindas, <strong>não criar outra carteira</strong>: só esperar ser adicionada e recarregar a
             página. Quem é admin pode tornar outra pessoa admin também.
           </Passo>
-          <Passo titulo="Contas" href="/configuracoes/contas">
+          <Passo titulo="Contas bancárias" href="/configuracoes/contas">
             Cadastre cada conta com o <strong>saldo de hoje</strong> e a data desse saldo: corrente, poupança, carteira e
-            investimento. Se cada um tem um &ldquo;dinheiro livre&rdquo; pessoal, crie uma conta <strong>Livre</strong> com o titular:
+            investimento. Tudo o que for lançado a partir dessa data mexe no saldo na hora, então não lance de novo o que
+            já está nesse saldo. Se cada um tem um &ldquo;dinheiro livre&rdquo; pessoal, crie uma conta <strong>Livre</strong> com o titular:
             o casal vê só quanto foi transferido para ela, não os gastos lá dentro.
           </Passo>
           <Passo titulo="Cartões" href="/configuracoes/cartoes">
@@ -77,25 +79,25 @@ export default function PaginaComoUsar() {
 
       <Secao n={3}>
         <Passos>
-          <Passo titulo="Entrada mensal" href="/entrada-mensal">
-            Cadastre cada salário como renda <strong>fixa</strong>: ele aparece todo mês e você confirma com
-            <strong> Receber</strong> quando cair (dá para ajustar o valor). Renda <strong>variável</strong> (vendas, comissões)
-            e <strong>avulsa</strong> (um freela) são lançadas na hora em que entram, porque não se repetem.
+          <Passo titulo="A receber" href="/contas">
+            Em <strong>Contas do mês › A receber</strong>, cadastre o que vocês esperam receber e escolha o tipo:
+            <strong> fixa</strong> (o salário, mesmo valor todo mês), <strong>variável</strong> (uma comissão: se repete, mas o
+            valor muda) ou <strong>avulsa</strong> (um freela combinado, uma vez só). Confirme com <strong>Receber</strong>{" "}
+            quando o dinheiro cair. A renda variável só conta no planejado depois que entra. Dinheiro que entrou sem estar
+            cadastrado vai em <strong>Registrar entrada que já caiu</strong>.
           </Passo>
-          <Passo titulo="Contas fixas" href="/contas">
-            O que tem valor certo todo mês: aluguel, internet, streaming. Elas aparecem já com o valor, e o botão
-            <strong> Pagar</strong> registra o pagamento. Se o valor mudar, use <strong>Novo valor a partir de…</strong>: os
-            meses anteriores ficam como estavam.
+          <Passo titulo="A pagar" href="/contas/pagar">
+            Em <strong>Contas do mês › A pagar</strong>, os mesmos três tipos: <strong>fixa</strong> (aluguel, internet,
+            streaming: já aparece com o valor), <strong>variável</strong> (luz, água, gás: aparece como lembrete, com o último
+            valor de referência, e você digita ao pagar) e <strong>avulsa</strong> (IPVA, IPTU em cota única: valor e data, uma
+            vez só). O botão <strong>Pagar</strong> registra o pagamento. Se o valor de uma fixa mudar, use <strong>Novo valor
+            a partir de…</strong>: os meses anteriores ficam como estavam.
           </Passo>
-          <Passo titulo="Contas mensais" href="/contas/mensais">
-            O que vem todo mês com valor diferente: luz, água, gás. Aparecem como lembrete, sem valor, mostrando o último
-            pago como referência. O valor é digitado ao <strong>Pagar</strong>.
-          </Passo>
-          <Passo titulo="Previstos (caixinhas)" href="/previstos">
+          <Passo titulo="Caixinhas" href="/planejamento/caixinhas">
             Gastos que acontecem quase todo mês mas variam: pets, beleza, lazer, farmácia. Defina quanto entra por mês em cada
             um (ex.: Pets 500). Cada gasto da categoria, na conta ou no cartão, sai da caixinha; o que sobrar
             <strong> acumula</strong> para o mês seguinte. Se estourar, o excesso sai da sobra do mês e a caixinha recomeça do
-            zero. O que ainda está reservado já aparece como &ldquo;ainda falta sair&rdquo; no Painel.
+            zero. Ficam em <strong>Planejamento › Caixinhas</strong>, e o que ainda está reservado já aparece como &ldquo;ainda falta sair&rdquo; no Início.
           </Passo>
           <Passo titulo="Dívidas e metas" href="/dividas">
             Cadastre as <Link href="/dividas" className={LINK}>dívidas</Link> com saldo, juros e parcela combinada, e as
@@ -118,12 +120,13 @@ export default function PaginaComoUsar() {
             cadastrar</strong>: o app cria só as que faltam, e o formulário mostra em qual fatura cai a primeira.
           </Passo>
           <Passo titulo="Lançamentos" href="/lancamentos">
-            Tudo que mexe no dinheiro e não é compra de cartão nem conta recorrente: um Pix no mercado, um boleto avulso, uma
-            transferência entre contas ou para o dinheiro livre de cada um. Com data futura, ele fica{" "}
-            <strong>Agendado</strong> e só mexe no saldo quando a data chegar.
+            O que já aconteceu e não é compra de cartão nem conta cadastrada em Contas do mês: um Pix no mercado, um boleto
+            pago na hora, uma transferência entre contas ou para o dinheiro livre de cada um. Com data futura, ele fica{" "}
+            <strong>Agendado</strong> e só mexe no saldo quando a data chegar. Conta que ainda vai vencer (ex.: o IPVA do mês
+            que vem) fica melhor como <strong>avulsa</strong> em A pagar: assim ela ganha o aviso de vencimento.
           </Passo>
           <Passo titulo="Fatura" href="/cartoes">
-            Quando a fatura fechar, informe o <strong>Valor do banco</strong>. Se for maior que o que vocês lançaram, a diferença
+            Quando a fatura fechar, use <strong>Informar valor do banco</strong>. Se for maior que o que vocês lançaram, a diferença
             mostra que falta lançar alguma compra. Depois, use <strong>Pagar fatura</strong> (pode pagar em partes).
           </Passo>
         </Passos>
@@ -132,17 +135,18 @@ export default function PaginaComoUsar() {
 
       <Secao n={5}>
         <Passos>
-          <Passo titulo="Orçamento" href="/orcamento">
-            Defina quanto planejam gastar em cada categoria, quanto vai para dívidas, metas e o dinheiro livre de cada um. No
-            mês seguinte, use <strong>Copiar planejado</strong> do mês anterior e só ajuste o que mudou (nunca sobrescreve o que
-            já foi digitado).
+          <Passo titulo="Planejamento" href="/planejamento">
+            Uma tela só com o planejado e o que aconteceu: receitas, despesas por categoria, dívidas, metas e o dinheiro livre
+            de cada um. Muitos valores já vêm <strong>automaticamente</strong> (contas fixas e avulsas, parcela da dívida, caixinhas); use
+            <strong> Ajustar planejado</strong> na linha para mudar só aquele mês. No mês seguinte, use <strong>Copiar
+            planejado</strong> do mês anterior (nunca sobrescreve o que já foi ajustado).
           </Passo>
-          <Passo titulo="Gastos mensais" href="/gastos-mensais">
-            O retrato do mês, como na planilha: por categoria, o planejado, o que saiu pela conta, o que foi no cartão e a
-            situação. Abra <strong>Ver itens</strong> para ver cada gasto. O &ldquo;Pago&rdquo; nunca é digitado: vem dos lançamentos.
+          <Passo titulo="O retrato do mês" href="/planejamento">
+            Por categoria: o planejado, o que saiu pela conta, o que foi no cartão e a situação. Abra <strong>Ver
+            itens</strong> para ver cada gasto. O &ldquo;Pago&rdquo; nunca é digitado: vem dos lançamentos.
           </Passo>
         </Passos>
-        <p className="mt-3">Situações do orçamento: <strong>ok</strong> (abaixo de 80%), <strong>atenção</strong> (80 a 99%),
+        <p className="mt-3">Situações do planejamento: <strong>ok</strong> (abaixo de 80%), <strong>atenção</strong> (80 a 99%),
           <strong> no limite</strong> (100%), <strong>estourado</strong> (passou) e <strong>sem planejamento</strong> (gastou sem ter
           planejado).</p>
       </Secao>
@@ -154,7 +158,7 @@ export default function PaginaComoUsar() {
             juros</strong>, a dívida nunca acaba com essa parcela: priorize renegociar ou aumentar o valor.</Item>
           <Item><strong>Metas:</strong> use <strong>Guardar</strong> ao separar dinheiro e <strong>Resgatar</strong> ao usar. A tela
             mostra quanto guardar por mês para chegar no alvo na data.</Item>
-          <Item><strong>Reserva de emergência:</strong> o Painel mostra quantos meses de gastos essenciais ela cobre. Um bom
+          <Item><strong>Reserva de emergência:</strong> o Início (em Ver detalhes do mês) mostra quantos meses de gastos essenciais ela cobre. Um bom
             objetivo é de 3 a 6 meses.</Item>
         </ul>
       </Secao>
@@ -163,17 +167,17 @@ export default function PaginaComoUsar() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Rotina quando="Todo dia (ou quando gastar)">Lançar compras de cartão e Pix.</Rotina>
           <Rotina quando="Toda semana · 10 minutos">
-            Abrir o Painel juntos: o que vence, a sobra do mês e o limite dos cartões.
+            Abrir o Início juntos: o que vence, a sobra do mês e o limite dos cartões.
           </Rotina>
           <Rotina quando="Quando a fatura fechar">
             Informar o valor do banco, lançar o que faltou e pagar a fatura.
           </Rotina>
           <Rotina quando="Virada do mês">
-            Receber os salários, copiar o orçamento, pagar contas fixas e mensais, guardar nas metas.
+            Receber os salários, copiar o planejado, pagar as contas do mês, guardar nas metas.
           </Rotina>
           <Rotina quando="Fim do mês">
-            Olhar Gastos mensais e a sobra, conversar sobre o que estourou e <Link href="/exportar" className={LINK}>exportar</Link>{" "}
-            o mês (pdf ou xlsx) para guardar.
+            Olhar o Planejamento e a sobra, conversar sobre o que estourou e <Link href="/configuracoes/exportar" className={LINK}>exportar</Link>{" "}
+            o mês (pdf ou xlsx, em Configurações › Exportar) para guardar.
           </Rotina>
         </div>
       </Secao>
@@ -197,10 +201,26 @@ export default function PaginaComoUsar() {
           </Pergunta>
           <Pergunta texto="Como sei o que está para vencer?">
             O <strong>sino</strong> no topo do menu mostra quantos vencimentos há nos próximos 5 dias (vermelho quando algo
-            vence hoje ou já venceu). O Painel também mostra os avisos, e a lista completa fica no sino: &ldquo;Sua conta
-            Aluguel vence daqui 5 dias&rdquo;, &ldquo;Sua fatura vence amanhã&rdquo;, &ldquo;vence hoje&rdquo;. Entram contas
-            não pagas, faturas em aberto e dívidas com dia de vencimento sem pagamento no mês. Pagou, o aviso some. Os avisos
+            vence hoje ou já venceu). O Início também mostra os avisos, e a lista completa fica no sino: &ldquo;Sua conta
+            Aluguel vence daqui 5 dias&rdquo;, &ldquo;Sua fatura vence amanhã&rdquo;, &ldquo;vence hoje&rdquo;. Entram contas a
+            pagar em aberto (fixas, variáveis e avulsas), faturas em aberto e dívidas com dia de vencimento sem pagamento no mês. Pagou, o aviso some. Os avisos
             aparecem quando você abre a plataforma; o celular não recebe notificação com o app fechado.
+          </Pergunta>
+          <Pergunta texto="Fixa, variável ou avulsa: qual escolher?">
+            <strong>Fixa</strong>: se repete todo mês com o mesmo valor (aluguel, salário). <strong>Variável</strong>: se repete
+            todo mês, mas o valor muda (luz, comissão); você digita o valor ao pagar ou receber. <strong>Avulsa</strong>: acontece
+            uma vez só, com valor e data (IPVA, um freela combinado). Na dúvida entre fixa e variável, pense: &ldquo;eu sei o
+            valor antes de chegar?&rdquo; Se sim, é fixa.
+          </Pergunta>
+          <Pergunta texto="Cadastrei uma conta avulsa errada. Como tiro?">
+            Use <strong>Excluir</strong> na própria conta. Se ela já foi paga ou recebida, cancele antes o lançamento em
+            Lançamentos (a avulsa fica presa ao pagamento). Fixas e variáveis não são excluídas: use <strong>Remover</strong>,
+            que guarda os meses anteriores no histórico.
+          </Pergunta>
+          <Pergunta texto="O que querem dizer os números do Início?">
+            Cada um tem um <strong>O que é isso?</strong> embaixo. Em resumo: <strong>Disponível para gastar</strong> é o que
+            sobra nas contas depois de tudo o que ainda vence no mês; <strong>Sobra do mês</strong> é o que entrou menos o que
+            saiu até agora; <strong>Ainda falta sair</strong> é o planejado que ainda não aconteceu.
           </Pergunta>
           <Pergunta texto="Uma compra caiu na fatura errada.">
             Ao editar a compra, ajuste &ldquo;Fatura da 1ª parcela (mês do vencimento)&rdquo;. Isso acontece quando o banco fecha a
@@ -211,7 +231,7 @@ export default function PaginaComoUsar() {
             dinheiro que está na conta hoje. Eles diferem por faturas ainda não pagas e por gastos de outros meses.
           </Pergunta>
           <Pergunta texto="A conta aparece como atrasada, mas já paguei.">
-            Registre o pagamento com o botão <strong>Pagar</strong> na tela de Contas. A plataforma só sabe que foi pago quando
+            Registre o pagamento com o botão <strong>Pagar</strong> em Contas do mês › A pagar. A plataforma só sabe que foi pago quando
             há um lançamento ligado à conta naquele mês, e impede pagar duas vezes.
           </Pergunta>
           <Pergunta texto="Esqueci minha senha.">
@@ -236,7 +256,7 @@ export default function PaginaComoUsar() {
 const SECOES = [
   { id: "como-pensa", titulo: "Como a plataforma pensa" },
   { id: "configuracao", titulo: "Configuração inicial" },
-  { id: "recorrentes", titulo: "O que se repete" },
+  { id: "recorrentes", titulo: "Contas a pagar e a receber" },
   { id: "dia-a-dia", titulo: "No dia a dia" },
   { id: "planejar", titulo: "Planejar o mês" },
   { id: "dividas-metas", titulo: "Dívidas e metas" },

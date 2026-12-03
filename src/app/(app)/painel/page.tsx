@@ -4,11 +4,12 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ListaAvisos } from "@/components/avisos";
 import { ColunasMeses, ListaMedidores } from "@/components/graficos";
-import { Card, Carregando, Etiqueta, Linha } from "@/components/ui";
-import { ROTULO_FATURA, ROTULO_SITUACAO } from "@/lib/cadastros";
+import { Card, Carregando, Etiqueta, Linha, OQueE } from "@/components/ui";
+import { ROTULO_FATURA } from "@/lib/cadastros";
+import { EXPLICACAO } from "@/lib/explicacoes";
 import {
   getAvisos, getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrevistosMes, getPrimeirosPassos,
-  getRecorrenciasMes, getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
+  getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
 import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos } from "@/lib/graficos-dados";
 import { brl, competenciaDe, dataBR, hojeISO, mesParam, num, pct, somarMeses } from "@/lib/format";
@@ -16,12 +17,12 @@ import { PASSOS, passoFeito, progresso } from "@/lib/primeiros-passos";
 import { SeletorMes } from "../seletor-mes";
 import { ocultarPrimeirosPassos } from "../primeiros-passos/actions";
 
-export const metadata: Metadata = { title: "Painel" };
+export const metadata: Metadata = { title: "Início" };
 
 export default function PaginaPainel({ searchParams }: PageProps<"/painel">) {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Painel</h1>
+      <h1 className="text-2xl font-bold">Início</h1>
       <Suspense fallback={<Carregando texto="Calculando o mês…" />}>
         <Conteudo searchParams={searchParams} />
       </Suspense>
@@ -33,13 +34,12 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
-  const [resumo, indicadores, posicao, recorrencias, faturas, cartoes, gastos, uso, dividas, metas, passos,
+  const [resumo, indicadores, posicao, faturas, cartoes, gastos, uso, dividas, metas, passos,
     periodo, previstos, avisos] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
       getIndicadores(casa.id, competencia),
       getPosicao(casa.id),
-      getRecorrenciasMes(casa.id, competencia),
       getFaturasMes(casa.id, competencia),
       getCartoes(casa.id),
       getGastosMes(casa.id, competencia),
@@ -54,8 +54,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
 
   const sobra = num(resumo?.sobra) ?? 0;
   const mes = mesParam(competencia);
-  const aVencer = recorrencias.filter((r) => r.situacao === "pendente" || r.situacao === "atrasada");
-  const comLimite = cartoes.filter((k) => k.ativo && k.limite !== null);
+  const faturaDo = new Map(faturas.map((f) => [f.cartao_id, f]));
+  const cartoesDoMes = cartoes.filter((k) => k.ativo || faturaDo.has(k.id));
   const dividasAbertas = dividas.filter((d) => !d.quitada);
 
   // RF05 · primeiros passos: some quando tudo está feito ou quando alguém escolhe "Não mostrar mais"
@@ -114,9 +114,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Destaque rotulo="Disponível para gastar até o fim do mês" valor={brl(posicao?.disponivel_para_gastar)} />
-        <Destaque rotulo="Sobra do mês" valor={brl(resumo?.sobra)} negativo={sobra < 0} />
-        <Destaque rotulo="Ainda falta sair neste mês" valor={brl(resumo?.falta_sair_mes)} />
+        <Destaque rotulo="Disponível para gastar até o fim do mês" valor={brl(posicao?.disponivel_para_gastar)} ajuda={EXPLICACAO.disponivel} />
+        <Destaque rotulo="Sobra do mês" valor={brl(resumo?.sobra)} negativo={sobra < 0} ajuda={EXPLICACAO.sobra} />
+        <Destaque rotulo="Ainda falta sair neste mês" valor={brl(resumo?.falta_sair_mes)} ajuda={EXPLICACAO.faltaSair} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -125,131 +125,49 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
         </Card>
         <Card titulo="Despesas por categoria · gasto × planejado">
           <ListaMedidores itens={medidoresGastos(gastos)} vazio="Nenhum gasto nem planejamento neste mês." />
-          <Rodape href={`/gastos-mensais?mes=${mes}`}>Ver gastos mensais</Rodape>
-        </Card>
-        <Card titulo="Previstos · caixinhas do mês">
-          <ListaMedidores itens={medidoresPrevistos(previstos)} vazio="Nenhum previsto neste mês." />
-          <Rodape href={`/previstos?mes=${mes}`}>Ver previstos</Rodape>
-        </Card>
-        <Card titulo="Cartões por pessoa · faturas do mês">
-          <ListaMedidores itens={medidoresCartoes(uso)} vazio="Nenhuma compra nas faturas deste mês." />
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card titulo="Resumo do mês · realizado">
-          <Linha rotulo="Renda" valor={brl(resumo?.renda)} />
-          <Linha rotulo="(−) Consumo (conta + cartão)" valor={brl(resumo?.consumo)} />
-          <Linha rotulo="(−) Dívidas pagas" valor={brl(resumo?.dividas_pagas)} />
-          <Linha rotulo="(−) Guardado em metas" valor={brl(resumo?.guardado_metas)} />
-          <Linha rotulo="(−) Investido" valor={brl(resumo?.investido)} />
-          <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.dinheiro_livre)} />
-          <Linha rotulo="= Sobra" valor={brl(resumo?.sobra)} destaque negativo={sobra < 0} />
+          <Rodape href={`/planejamento?mes=${mes}`}>Ver planejamento</Rodape>
         </Card>
 
-        <Card titulo="Resumo do mês · planejado">
-          <Linha rotulo="Renda" valor={brl(resumo?.renda_planejada)} />
-          <Linha rotulo="(−) Consumo" valor={brl(resumo?.consumo_planejado)} />
-          <Linha rotulo="(−) Dívidas" valor={brl(resumo?.dividas_planejadas)} />
-          <Linha rotulo="(−) Metas" valor={brl(resumo?.metas_planejadas)} />
-          <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.livre_planejado)} />
-          <Linha rotulo="= Sobra planejada" valor={brl(resumo?.sobra_planejada)} destaque negativo={(num(resumo?.sobra_planejada) ?? 0) < 0} />
-        </Card>
-
-        <Card titulo="Entradas do mês">
-          <Linha rotulo="Renda fixa" valor={brl(resumo?.renda_fixa)} />
-          <Linha rotulo="Renda variável" valor={brl(resumo?.renda_variavel)} />
-          <Linha rotulo="Renda avulsa" valor={brl(resumo?.renda_avulsa)} />
-          <Linha rotulo="Rendas fixas ainda não recebidas" valor={brl(resumo?.entradas_pendentes)} />
-        </Card>
-
-        <Card titulo="Contas e cartões do mês">
-          <Linha rotulo="Contas fixas pendentes" valor={brl(resumo?.fixas_pendentes)} />
-          <Linha
-            rotulo={`Contas mensais pendentes (${resumo?.contas_mensais_pendentes ?? 0}) · estimativa`}
-            valor={brl(resumo?.contas_mensais_estimado)}
-          />
-          <Linha rotulo="Faturas do mês" valor={brl(resumo?.faturas_do_mes)} />
-          <Linha rotulo="Faturas a pagar" valor={brl(resumo?.faturas_falta_pagar)} />
-        </Card>
-
-        <Card titulo="Indicadores">
-          <Linha rotulo="Taxa de poupança" valor={pct(indicadores?.taxa_poupanca)} />
-          <Linha rotulo="Taxa de amortização de dívidas" valor={pct(indicadores?.taxa_amortizacao)} />
-          <Linha
-            rotulo={`Comprometimento com crédito${indicadores?.alerta_credito ? " · acima de 30%" : ""}`}
-            valor={pct(indicadores?.comprometimento_credito)}
-            negativo={Boolean(indicadores?.alerta_credito)}
-          />
-          <Linha rotulo="Comprometimento com contas fixas" valor={pct(indicadores?.comprometimento_fixas)} />
-          <Linha rotulo="Consumo essencial" valor={pct(indicadores?.pct_essencial)} />
-          <Linha rotulo="Reserva de emergência (meses)" valor={num(indicadores?.reserva_meses)?.toLocaleString("pt-BR") ?? "—"} />
-        </Card>
-
-        <Card titulo="Posição atual">
-          <Linha rotulo="Saldo em contas" valor={brl(posicao?.saldo_contas)} />
-          <Linha rotulo="(−) Faturas em aberto" valor={brl(posicao?.faturas_em_aberto)} />
-          <Linha rotulo="(−) Dívidas" valor={brl(posicao?.dividas)} />
-          <Linha rotulo="= Patrimônio líquido" valor={brl(posicao?.patrimonio_liquido)} destaque negativo={(num(posicao?.patrimonio_liquido) ?? 0) < 0} />
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card titulo={`A vencer no mês (${aVencer.length})`}>
-          {aVencer.length === 0 ? <Vazio>Nada pendente neste mês.</Vazio> : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {aVencer.map((r) => (
-                <li key={r.recorrencia_id} className="flex items-start justify-between gap-3">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {r.descricao}
-                    <Etiqueta>{ROTULO_SITUACAO[r.situacao]}</Etiqueta>
-                    <span className="text-xs text-zinc-500">{r.tipo === "receita" ? "entra" : "vence"} {dataBR(r.vencimento)}</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums">{r.tipo === "receita" ? "+ " : ""}{brl(r.valor_referencia)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Rodape href={`/contas?mes=${mes}`}>Ver contas do mês</Rodape>
-        </Card>
-
-        <Card titulo="Faturas do mês">
-          {faturas.length === 0 ? <Vazio>Nenhuma fatura vence neste mês.</Vazio> : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {faturas.map((f) => (
-                <li key={f.id} className="flex items-start justify-between gap-3">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {f.cartao} <Etiqueta>{ROTULO_FATURA[f.situacao]}</Etiqueta>
-                    <span className="text-xs text-zinc-500">vence {dataBR(f.data_vencimento)}</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums">falta {brl(f.falta_pagar)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Rodape href={`/cartoes?mes=${mes}`}>Ver cartões</Rodape>
-        </Card>
-
-        <Card titulo="Limite dos cartões">
-          {comLimite.length === 0 ? <Vazio>Nenhum cartão com limite informado.</Vazio> : (
-            <ul className="flex flex-col gap-3 text-sm">
-              {comLimite.map((k) => {
+        <Card titulo="Cartões">
+          {cartoesDoMes.length === 0 ? <Vazio>Nenhum cartão ativo.</Vazio> : (
+            <ul className="flex flex-col gap-4 text-sm">
+              {cartoesDoMes.map((k) => {
+                const f = faturaDo.get(k.id);
                 const usado = Math.max(0, Math.min(100, num(k.pct_usado) ?? 0));
                 return (
                   <li key={k.id} className="flex flex-col gap-1">
-                    <span className="flex justify-between gap-3">
-                      <span>{k.nome}</span>
-                      <span className="tabular-nums">disponível {brl(k.disponivel)} · {pct(k.pct_usado)} usado</span>
+                    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <span className="flex flex-wrap items-center gap-2 font-medium">
+                        {k.nome}
+                        {f && <Etiqueta>{ROTULO_FATURA[f.situacao]}</Etiqueta>}
+                      </span>
+                      {f ? (
+                        <span className="tabular-nums">falta {brl(f.falta_pagar)} <span className="text-xs text-zinc-500">· vence {dataBR(f.data_vencimento)}</span></span>
+                      ) : (
+                        <span className="text-xs text-zinc-500">sem fatura neste mês</span>
+                      )}
                     </span>
-                    <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="progressbar"
-                      aria-valuenow={usado} aria-valuemin={0} aria-valuemax={100} aria-label={`${k.nome}: ${pct(k.pct_usado)} do limite usado`}>
-                      <div className={`h-full rounded-full ${usado >= 80 ? "bg-red-700" : "bg-emerald-700"}`} style={{ width: `${usado}%` }} />
-                    </div>
+                    {k.limite !== null && (
+                      <>
+                        <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="progressbar"
+                          aria-valuenow={usado} aria-valuemin={0} aria-valuemax={100} aria-label={`${k.nome}: ${pct(k.pct_usado)} do limite usado`}>
+                          <div className={`h-full rounded-full ${usado >= 80 ? "bg-red-700" : "bg-emerald-700"}`} style={{ width: `${usado}%` }} />
+                        </div>
+                        <span className="text-xs text-zinc-500 tabular-nums">limite disponível {brl(k.disponivel)} · {pct(k.pct_usado)} usado</span>
+                      </>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
+          {uso.length > 0 && (
+            <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Quem usou · faturas do mês</p>
+              <ListaMedidores itens={medidoresCartoes(uso)} vazio="Nenhuma compra nas faturas deste mês." />
+            </div>
+          )}
+          <Rodape href={`/cartoes?mes=${mes}`}>Ver cartões</Rodape>
         </Card>
 
         <Card titulo="Dívidas e metas">
@@ -276,6 +194,77 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
           )}
         </Card>
       </div>
+
+      {/* O resto do mês fica recolhido: quem quer o detalhe abre */}
+      <details className="group">
+        <summary className="inline-flex cursor-pointer list-none items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800 [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Ver detalhes do mês</span>
+          <span className="hidden group-open:inline">Esconder detalhes do mês</span>
+        </summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <Card titulo="Resumo do mês · realizado">
+            <Linha rotulo="Renda" valor={brl(resumo?.renda)} />
+            <Linha rotulo="(−) Consumo (conta + cartão)" valor={brl(resumo?.consumo)} />
+            <Linha rotulo="(−) Dívidas pagas" valor={brl(resumo?.dividas_pagas)} />
+            <Linha rotulo="(−) Guardado em metas" valor={brl(resumo?.guardado_metas)} />
+            <Linha rotulo="(−) Investido" valor={brl(resumo?.investido)} />
+            <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.dinheiro_livre)} />
+            <Linha rotulo="= Sobra" valor={brl(resumo?.sobra)} destaque negativo={sobra < 0} />
+          </Card>
+
+          <Card titulo="Resumo do mês · planejado">
+            <Linha rotulo="Renda" valor={brl(resumo?.renda_planejada)} />
+            <Linha rotulo="(−) Consumo" valor={brl(resumo?.consumo_planejado)} />
+            <Linha rotulo="(−) Dívidas" valor={brl(resumo?.dividas_planejadas)} />
+            <Linha rotulo="(−) Metas" valor={brl(resumo?.metas_planejadas)} />
+            <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.livre_planejado)} />
+            <Linha rotulo="= Sobra planejada" valor={brl(resumo?.sobra_planejada)} destaque negativo={(num(resumo?.sobra_planejada) ?? 0) < 0} />
+          </Card>
+
+          <Card titulo="Entradas do mês">
+            <Linha rotulo="Renda fixa" valor={brl(resumo?.renda_fixa)} />
+            <Linha rotulo="Renda variável" valor={brl(resumo?.renda_variavel)} />
+            <Linha rotulo="Outras entradas (avulsas)" valor={brl(resumo?.renda_avulsa)} />
+            <Linha rotulo="Fixas e avulsas ainda não recebidas" valor={brl(resumo?.entradas_pendentes)} />
+          </Card>
+
+          <Card titulo="Contas e faturas do mês">
+            <Linha rotulo="Contas fixas e avulsas pendentes" valor={brl(resumo?.fixas_pendentes)} />
+            <Linha
+              rotulo={`Contas variáveis pendentes (${resumo?.contas_mensais_pendentes ?? 0}) · estimativa`}
+              valor={brl(resumo?.contas_mensais_estimado)}
+            />
+            <Linha rotulo="Faturas do mês" valor={brl(resumo?.faturas_do_mes)} />
+            <Linha rotulo="Faturas a pagar" valor={brl(resumo?.faturas_falta_pagar)} />
+            <Rodape href={`/contas?mes=${mes}`}>Ver contas do mês</Rodape>
+          </Card>
+
+          <Card titulo="Caixinhas do mês">
+            <ListaMedidores itens={medidoresPrevistos(previstos)} vazio="Nenhuma caixinha neste mês." />
+            <Rodape href={`/planejamento/caixinhas?mes=${mes}`}>Ver caixinhas</Rodape>
+          </Card>
+
+          <Card titulo="Indicadores">
+            <Linha rotulo="Taxa de poupança" valor={pct(indicadores?.taxa_poupanca)} />
+            <Linha rotulo="Taxa de amortização de dívidas" valor={pct(indicadores?.taxa_amortizacao)} />
+            <Linha
+              rotulo={`Comprometimento com crédito${indicadores?.alerta_credito ? " · acima de 30%" : ""}`}
+              valor={pct(indicadores?.comprometimento_credito)}
+              negativo={Boolean(indicadores?.alerta_credito)}
+            />
+            <Linha rotulo="Comprometimento com contas fixas" valor={pct(indicadores?.comprometimento_fixas)} />
+            <Linha rotulo="Consumo essencial" valor={pct(indicadores?.pct_essencial)} />
+            <Linha rotulo="Reserva de emergência (meses)" valor={num(indicadores?.reserva_meses)?.toLocaleString("pt-BR") ?? "—"} />
+          </Card>
+
+          <Card titulo="Posição atual">
+            <Linha rotulo="Saldo em contas" valor={brl(posicao?.saldo_contas)} />
+            <Linha rotulo="(−) Faturas em aberto" valor={brl(posicao?.faturas_em_aberto)} />
+            <Linha rotulo="(−) Dívidas" valor={brl(posicao?.dividas)} />
+            <Linha rotulo="= Patrimônio líquido" valor={brl(posicao?.patrimonio_liquido)} destaque negativo={(num(posicao?.patrimonio_liquido) ?? 0) < 0} />
+          </Card>
+        </div>
+      </details>
     </>
   );
 }
@@ -292,11 +281,12 @@ function Rodape({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-function Destaque({ rotulo, valor, negativo = false }: { rotulo: string; valor: string; negativo?: boolean }) {
+function Destaque({ rotulo, valor, negativo = false, ajuda }: { rotulo: string; valor: string; negativo?: boolean; ajuda?: string }) {
   return (
     <Card>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{rotulo}</p>
       <p className={`mt-1 text-2xl font-bold tabular-nums ${negativo ? "text-red-700 dark:text-red-400" : ""}`}>{valor}</p>
+      {ajuda && <OQueE>{ajuda}</OQueE>}
     </Card>
   );
 }

@@ -7,24 +7,21 @@ import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
 import { opcoesCategoria, ROTULO_ORCAMENTO } from "@/lib/cadastros";
 import { getCasa, getCategorias, getPrevistosMes, type PrevistoMes } from "@/lib/dados";
 import { brl, competenciaDe, mesParam, nomeMes, num, pct, somarMeses } from "@/lib/format";
-import { SeletorMes } from "../seletor-mes";
+import { SeletorMes } from "../../seletor-mes";
 import { encerrarPrevisto, reajustarPrevisto } from "./actions";
 import { FormularioPrevisto } from "./formulario";
 
-export const metadata: Metadata = { title: "Previstos" };
+export const metadata: Metadata = { title: "Caixinhas" };
 
-export default function PaginaPrevistos({ searchParams }: PageProps<"/previstos">) {
+export default function PaginaCaixinhas({ searchParams }: PageProps<"/planejamento/caixinhas">) {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-bold">Previstos</h1>
-      <Suspense fallback={<Carregando />}>
-        <Conteudo searchParams={searchParams} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Carregando />}>
+      <Conteudo searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function Conteudo({ searchParams }: { searchParams: PageProps<"/previstos">["searchParams"] }) {
+async function Conteudo({ searchParams }: { searchParams: PageProps<"/planejamento/caixinhas">["searchParams"] }) {
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
@@ -34,10 +31,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/previstos"
 
   return (
     <>
-      <SeletorMes caminho="/previstos" competencia={competencia} />
+      <SeletorMes caminho="/planejamento/caixinhas" competencia={competencia} />
 
-      <JanelaCadastro rotulo="Novo previsto"
-        descricao="Gastos que acontecem quase todo mês mas variam (pets, beleza, lazer, farmácia). Funciona como uma caixinha, sem rendimento.">
+      <JanelaCadastro rotulo="Nova caixinha"
+        descricao="Gastos que acontecem quase todo mês mas variam (pets, beleza, lazer, farmácia). Todo mês entra o valor combinado, os gastos da categoria saem dela e o que sobra fica guardado. Sem rendimento.">
         <FormularioPrevisto categorias={opcoesCategoria(categorias, "despesa")} mesPadrao={mesParam(competencia)} />
       </JanelaCadastro>
 
@@ -48,15 +45,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/previstos"
         <Linha rotulo="Já gasto" valor={brl(soma("gasto"))} />
         <Linha rotulo="Ainda reservado" valor={brl(reservado)} destaque />
         <p className="mt-2 text-xs text-zinc-500">
-          O que ainda está reservado já desconta da sobra planejada e aparece em &ldquo;ainda falta sair&rdquo; (Painel,
-          Orçamento e Gastos mensais). Se uma caixinha estourar, o excesso sai da sobra e ela recomeça do zero no mês seguinte.
+          O que ainda está reservado já desconta da sobra planejada e aparece em &ldquo;ainda falta sair&rdquo; (Início e
+          Planejamento). Se uma caixinha estourar, o excesso sai da sobra e ela recomeça do zero no mês seguinte.
         </p>
       </Card>
 
-      <Card titulo={`Previstos (${previstos.length})`}>
+      <Card titulo={`Caixinhas (${previstos.length})`}>
         {previstos.length === 0 ? (
           <p className="text-sm text-zinc-500">
-            Nenhum previsto neste mês. Cadastre em <strong>+ Novo previsto</strong> (ex.: Pets 500, Beleza 300, Lazer 1.500).
+            Nenhuma caixinha neste mês. Cadastre em <strong>+ Nova caixinha</strong> (ex.: Pets 500, Beleza 300, Lazer 1.500).
           </p>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
@@ -77,7 +74,7 @@ function ItemPrevisto({ p, competencia }: { p: PrevistoMes; competencia: string 
         <span className="flex flex-wrap items-center gap-2 font-medium">
           {p.categoria}
           <Etiqueta>{ROTULO_ORCAMENTO[p.situacao]}</Etiqueta>
-          {p.aporte_informado && <Etiqueta>Valor do orçamento neste mês</Etiqueta>}
+          {p.aporte_informado && <Etiqueta>Valor ajustado no Planejamento neste mês</Etiqueta>}
         </span>
         <span>
           {estourou ? (

@@ -16,7 +16,7 @@ export type ItemVencimento = {
   nome: string;
   vencimento: string; // AAAA-MM-DD
   valor: number | null;
-  /** conta mensal: o valor é o último pago (estimativa) */
+  /** conta variável: o valor é o último pago (estimativa) */
   estimado?: boolean;
   href: string;
 };
@@ -70,19 +70,19 @@ export function montarAvisos(itens: ItemVencimento[], hoje: string): Aviso[] {
 const numero = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
 const mesDe = (data: string) => data.slice(0, 7);
 
-/** Contas fixas e mensais (despesas) ainda não pagas, de fn_recorrencias_mes. */
+/** Contas a pagar (fixas, variáveis e avulsas) ainda não pagas, de fn_recorrencias_mes. */
 export function itensContas(linhas: {
-  recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel";
+  recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel" | "avulsa";
   valor_previsto: unknown; ultimo_valor: unknown; vencimento: string; situacao: string;
 }[]): ItemVencimento[] {
   return linhas
     .filter((r) => r.tipo === "despesa" && (r.situacao === "pendente" || r.situacao === "atrasada"))
     .map((r) => {
-      const fixa = r.natureza === "fixa";
+      const variavel = r.natureza === "variavel"; // sem valor previsto: usa o último pago
       return {
         tipo: "conta" as const, id: r.recorrencia_id, nome: r.descricao, vencimento: r.vencimento,
-        valor: fixa ? numero(r.valor_previsto) : numero(r.ultimo_valor), estimado: !fixa,
-        href: `${fixa ? "/contas" : "/contas/mensais"}?mes=${mesDe(r.vencimento)}`,
+        valor: variavel ? numero(r.ultimo_valor) : numero(r.valor_previsto), estimado: variavel,
+        href: `/contas/pagar?mes=${mesDe(r.vencimento)}`,
       };
     });
 }

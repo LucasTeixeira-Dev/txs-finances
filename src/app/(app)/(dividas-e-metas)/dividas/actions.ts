@@ -8,7 +8,7 @@ import { lerValorBR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 function atualizarTelas() {
-  revalidatePath("/", "layout"); // Dívidas, Gastos mensais, Orçamento e Painel
+  revalidatePath("/", "layout"); // Dívidas, Planejamento e Início
 }
 
 /** Campo numérico opcional: vazio = null; inválido = NaN (o Zod recusa). */
