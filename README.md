@@ -71,6 +71,19 @@ Primeiro acesso:
 
 > ⚠️ Nunca use a `service_role` key no app nem em variável `NEXT_PUBLIC_*`. A chave publishable é pública por design, e quem protege os dados é o RLS.
 
+### 3. Ambiente local completo (opcional)
+
+Para testar mudanças sem tocar na produção, o Supabase inteiro (banco, login, Realtime e Storage) roda no Docker:
+
+```bash
+npx supabase start     # aplica as migrations de supabase/migrations/ e mostra URL e chave locais
+npx supabase stop      # desliga e mantém os dados
+```
+
+Aponte o `.env.local` para `http://127.0.0.1:54321` com a chave publishable que o `start` mostra. Os e-mails do login (confirmação, recuperação de senha) caem na caixa local em `http://127.0.0.1:54324`, e o painel fica em `http://127.0.0.1:54323`. A configuração está em `supabase/config.jsonc`, com a mesma política de senha da produção.
+
+Fluxo de uma mudança: migration nova com o caso de teste em `supabase/tests/0001_calculos.sql` → aplicada no Supabase local → app testado localmente → migration na produção e depois o deploy do código.
+
 ## Testes
 
 ```bash
