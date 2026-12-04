@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.5)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.7)
 
-> Status: **rascunho para aprovação** · 30/11/2026
-> Arquivos: `Plataforma/0001_modelo_inicial.sql` (migration com os cálculos) · `Plataforma/0001_teste.sql` (95 verificações + 7 bloqueios, todos passando)
+> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 04/12/2026
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (263 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -36,11 +36,10 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 | Cor por pessoa | Cada usuário tem uma **cor fixa**, definida na entrada e sem edição. A cor aparece **só nas compras de cartão** (quem usou o cartão) |
 | Compras no cartão | Lançadas uma a uma, com cartão, categoria, nº de parcelas e quem usou (na cor da pessoa) |
 | Orçamento por categoria | **Inclui o cartão.** O cartão entra no mês de vencimento da fatura |
-| Aba Contas | Duas sub-abas. **Contas fixas**: valor fixo e se repetem todo mês. **Contas mensais**: variáveis, aparecem todo mês como **lembrete sem valor**, e o valor é digitado ao pagar. Ambas valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1× |
-| Entrada mensal | Aba própria: **quanto o casal ganhou no mês**. Cada renda é marcada no cadastro como **fixa** (se repete todo mês), **variável** ou **avulsa** (lançadas à mão) |
-| Renda no planejado | Planejado = renda fixa + rendas variáveis/avulsas **já lançadas** no mês. Nada de previsão de renda incerta |
+| Contas do mês | Duas sub-abas, **A receber** e **A pagar**, com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, aparece como **lembrete sem valor** e o valor é digitado ao pagar ou receber) e **avulsa** (uma vez só, com valor e data). Fixas e variáveis valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1×. A receber também mostra **quanto o casal ganhou no mês** (ex-aba Entrada mensal) |
+| Renda no planejado | Planejado = rendas fixas e avulsas a receber + rendas variáveis e entradas **já recebidas** no mês. Nada de previsão de renda incerta |
 | Atualização | Como numa planilha: cada inclusão ou edição salva recalcula tudo na hora, sem botão de "atualizar", e a tela do outro membro também se atualiza |
-| Gastos mensais | Aba própria: **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos** |
+| Planejamento | **Plano do mês** (ex-Orçamento + Gastos mensais numa tela só): planejado × **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos**. Sub-aba **Caixinhas** para valores mensais que acumulam |
 | Dinheiro livre | Conta pessoal de cada um. O casal vê só o **total transferido** |
 | Exportação | Aba Exportar: período por mês (mês inicial → mês final), formato **xlsx ou pdf** e filtros do que incluir. O filtro Investimentos traz metas + contas de investimento (o módulo completo fica para a fase 4) |
 
@@ -48,7 +47,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 
 | Fase | Entrega |
 |---|---|
-| **1. MVP** | Login, cadastros, lançamentos, cartões, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais, dívidas, metas, orçamento, painel com indicadores, exportação xlsx/pdf |
+| **1. MVP** ✅ concluída | Login, carteiras e membros, cadastros, lançamentos, cartões, contas do mês (a pagar e a receber: fixa/variável/avulsa), planejamento (plano do mês e caixinhas), dívidas, metas, Início com indicadores e avisos, histórico, exportação xlsx/pdf |
 | 2. Automação | Importação de extratos/faturas (OFX/CSV), categorização por regras, Radar Financeiro |
 | 3. Agente de IA | Chat que consulta os dados reais (somente leitura) usando as mesmas funções de cálculo |
 | 4. Integrações | Open Finance, investimentos, patrimônio completo |
@@ -65,7 +64,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF04b** O admin pode **excluir a carteira** (Configurações → Membros). Antes, a tela oferece baixar tudo em xlsx (todas as seções, todos os meses com dados, em arquivos de até 24 meses). Para confirmar, digita-se o nome da carteira. Apaga a carteira e tudo dela, inclusive o histórico de alterações (`fn_excluir_casa`); as contas de login continuam.
 
 ### Onboarding (cadastro inicial, tudo manual)
-- **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas a receber → contas a pagar → dívidas → metas. Cada passo pode ser pulado e retomado depois. A carteira nova abre direto no assistente (`/primeiros-passos`), que usa os mesmos formulários das telas. Um passo conta como feito quando tem pelo menos um cadastro (membros: duas pessoas). O Painel mostra o card enquanto falta algum passo, com **Continuar de onde parei** e **Não mostrar mais**; esconder vale para a carteira toda, em qualquer aparelho (`casas.primeiros_passos_ocultos_em`), e dá para mostrar de novo no próprio assistente.
+- **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas a receber → contas a pagar → dívidas → metas. Cada passo pode ser pulado e retomado depois. A carteira nova abre direto no assistente (`/primeiros-passos`), que usa os mesmos formulários das telas. Um passo conta como feito quando tem pelo menos um cadastro (membros: duas pessoas). O Início mostra o card enquanto falta algum passo, com **Continuar de onde parei** e **Não mostrar mais**; esconder vale para a carteira toda, em qualquer aparelho (`casas.primeiros_passos_ocultos_em`), e dá para mostrar de novo no próprio assistente.
 
 ### Cadastros
 - **RF06** Contas: corrente, poupança, carteira, investimento e livre (pessoal, com titular).
@@ -109,8 +108,8 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 - **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
 
 ### Início (ex-Painel) e exportação
-- **RF22a** Gráficos no Painel (renda × saídas dos últimos 6 meses, despesas por categoria, previstos e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
-- **RF22** Painel com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
+- **RF22a** Gráficos no Início (renda × saídas dos últimos 6 meses, despesas por categoria, previstos e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
+- **RF22** Início com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
 
 ### Aba Exportar
 - **RF23** Escolher o **período** (mês inicial → mês final) e o **formato**: xlsx ou pdf.
@@ -131,7 +130,7 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 
 ### Auditoria
 - **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois. A tela **Configurações → Histórico** mostra isso por mês, em frases (ex.: "Ana alterou o lançamento "Mercado" · valor: R$ 100,00 → R$ 120,00"), com filtro por pessoa e por tipo de cadastro. O que o sistema faz sozinho (a fatura criada pela compra) e alterações sem campo visível ficam de fora.
-- **RF27** **Avisos de vencimento** dentro da plataforma (sem notificação no celular): sino no menu com o número de avisos, card no Painel e a página `/avisos`. Entram contas a pagar (fixas, variáveis e avulsas) não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento no mês, de 30 dias atrás até daqui 5 dias. Frases: "Sua conta Aluguel vence daqui 5 dias", "Sua fatura Nubank vence amanhã", "vence hoje", "venceu há 2 dias". Calculado na hora; nada é guardado, e pagar faz o aviso sumir.
+- **RF27** **Avisos de vencimento** dentro da plataforma (sem notificação no celular): sino no menu com o número de avisos, card no Início e a página `/avisos`. Entram contas a pagar (fixas, variáveis e avulsas) não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento no mês, de 30 dias atrás até daqui 5 dias. Frases: "Sua conta Aluguel vence daqui 5 dias", "Sua fatura Nubank vence amanhã", "vence hoje", "venceu há 2 dias". Calculado na hora; nada é guardado, e pagar faz o aviso sumir.
 
 ---
 
@@ -400,11 +399,11 @@ Exemplo, Pets 500/mês: nov gasta 120 → acumula 380; dez disponível 880, gast
 - Os arquivos exportados são gerados sob demanda e entregues direto ao usuário, sem ficarem armazenados no servidor.
 
 **Dados**
-- `numeric(14,2)` e fuso `America/Sao_Paulo`. Migrations versionadas com Supabase CLI, e o teste `0001_teste.sql` roda a cada mudança.
+- `numeric(14,2)` e fuso `America/Sao_Paulo`. Migrations versionadas em `supabase/migrations/`, e o teste `supabase/tests/0001_calculos.sql` roda a cada mudança.
 - Backup: confirmar o que o plano do Supabase inclui e, se preciso, agendar um `pg_dump` criptografado.
 
 **Atualização automática (como planilha)**
-- Os números não ficam gravados: são **calculados na hora** pelas funções do banco a partir dos lançamentos. Por isso, qualquer inclusão, edição ou exclusão aparece imediatamente em todas as abas (Gastos mensais, Entrada mensal, Contas, Painel e Exportar).
+- Os números não ficam gravados: são **calculados na hora** pelas funções do banco a partir dos lançamentos. Por isso, qualquer inclusão, edição ou exclusão aparece imediatamente em todas as abas (Início, Contas do mês, Planejamento e Exportar).
 - Formulários têm botão **Salvar**. Nas grades (ex.: Ajustar planejado no Planejamento), o valor salva ao sair do campo ou com Enter, com indicação "salvo ✓", como numa planilha.
 - **Tempo real entre os dois:** com Supabase Realtime, se a Ana lançar algo no celular, a tela do Leo se atualiza sozinha, sem recarregar.
 
@@ -483,6 +482,8 @@ erDiagram
 | Funções de cadastro | `fn_criar_casa`, `fn_adicionar_membro` |
 
 ### Validação (30/11/2026, PostgreSQL 16)
+> Registro da primeira validação. Hoje o teste é `supabase/tests/0001_calculos.sql`, com 263 verificações, e cada migration nova traz o seu caso de teste.
+
 O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calculados à mão. **Todos passaram:**
 - Competência, parcelas, faturas, limite, saldos, dívidas (com e sem juros), metas, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais (com detalhe), consumo, uso do cartão por pessoa, orçamento, resumo, indicadores, posição e exportação (resumo do período e movimentos por grupo).
 - **7 bloqueios** confirmados:
@@ -498,4 +499,6 @@ O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calcu
 ---
 
 ## 10. Pontos em aberto
-Nenhum. O documento aguarda aprovação para iniciar o desenvolvimento (projeto Next.js + Supabase).
+- **Backup:** o plano grátis do Supabase não oferece backup para baixar. Por enquanto, a cópia é o xlsx completo da aba Exportar; avaliar um `pg_dump` periódico.
+- **Instalar no celular (PWA):** ícone e manifesto para "Adicionar à tela inicial" e abrir em tela cheia.
+- **Botão global "+ Novo":** atalho em todas as telas para lançar gasto, compra no cartão, entrada, transferência e contas a pagar e a receber sem trocar de aba.

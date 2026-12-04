@@ -2,7 +2,7 @@
 
 **Controle financeiro para casais no modelo "pote único"**: a renda dos dois entra no mesmo caixa, e todas as contas, faturas e dívidas saem dele. Em vez de "quem deve para quem", a pergunta é: *quanto entrou, quanto saiu e quanto sobrou para o casal?*
 
-> 🚧 Em desenvolvimento. Fase 1 (MVP) em andamento. Veja o [roadmap](#roadmap).
+> ✅ Fase 1 (MVP) concluída e em uso. Veja o [roadmap](#roadmap).
 
 ## Por que este projeto
 
@@ -11,10 +11,10 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 ## Destaques técnicos
 
 - **Cálculos no banco, não no front.** Saldos, faturas, orçamento × realizado, indicadores e exportação vêm de *views* e funções do PostgreSQL. Painel, exportação e o futuro agente de IA usam exatamente a mesma conta.
-- **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta fixa não pode ser paga duas vezes no mesmo mês.
+- **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta a pagar ou a receber não pode ser paga ou recebida duas vezes no mesmo mês.
 - **Cartão de crédito de verdade.** A compra gera as parcelas e cada uma cai na fatura certa, pelo dia de fechamento e de vencimento. A última parcela absorve o arredondamento, e estornos são aceitos.
 - **Multiusuário seguro.** *Row Level Security* em todas as tabelas, além de **FKs compostas `(casa_id, id)`** que impedem referenciar dados de outra casa, mesmo com o id em mãos.
-- **Testado com valores conferidos à mão.** São 95 verificações de cálculo e 7 bloqueios de regra em SQL, mais testes unitários (Vitest).
+- **Testado com valores conferidos à mão.** São 263 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 79 testes unitários (Vitest).
 - **Tempo real.** Quando uma pessoa lança algo, a tela da outra se atualiza sozinha (Supabase Realtime, respeitando o RLS).
 
 ## Funcionalidades (MVP)
@@ -94,12 +94,13 @@ docker stop txs-test-db
 
 - [x] Requisitos, modelo de dados e especificação dos cálculos
 - [x] Banco com RLS, cálculos e testes (aplicado no Supabase e conferido contra o banco de testes)
-- [x] Login, cadastro da casa e membros com cor fixa, menu e Painel
+- [x] Login, carteiras e membros com cor fixa, menu e Início
 - [x] Cadastros: contas, cartões, categorias
-- [x] Lançamentos, Contas (fixas e mensais) e Entrada mensal
-- [x] Cartões e faturas, Gastos mensais
-- [x] Orçamento, Dívidas e Metas
+- [x] Lançamentos e Contas do mês (a pagar e a receber: fixas, variáveis e avulsas)
+- [x] Cartões e faturas
+- [x] Planejamento (plano do mês e caixinhas), Dívidas e Metas
 - [x] Exportar (xlsx e pdf)
+- [x] Avisos de vencimento, histórico de alterações, primeiros passos e excluir carteira
 - [ ] Fase 2: importação de extratos (OFX/CSV) e Radar Financeiro
 - [ ] Fase 3: agente de IA consultando os dados reais (somente leitura)
 - [ ] Fase 4: Open Finance e investimentos
