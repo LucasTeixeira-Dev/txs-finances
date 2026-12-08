@@ -1,4 +1,4 @@
-import type { GastoCategoria, PrevistoMes, UsoPessoa } from "@/lib/dados";
+import type { GastoCategoria, UsoPessoa } from "@/lib/dados";
 import { nomeMes, num } from "@/lib/format";
 import { agruparOutras, medidores, type MesColunas, type Medidor } from "@/lib/graficos";
 
@@ -20,10 +20,6 @@ export function medidoresGastos(gastos: GastoCategoria[]): Medidor[] {
   return medidores(agruparOutras(itens, 7));
 }
 
-/** Caixinhas (C23): gasto × disponível. */
-export function medidoresPrevistos(previstos: PrevistoMes[]): Medidor[] {
-  return medidores(previstos.map((p) => ({ nome: p.categoria, valor: num(p.gasto) ?? 0, limite: num(p.disponivel) ?? 0 })));
-}
 
 /**
  * Cartões por pessoa (C12b): soma de todos os cartões, na cor fixa de cada um, maior primeiro.

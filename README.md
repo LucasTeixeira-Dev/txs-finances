@@ -14,7 +14,7 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 - **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta a pagar ou a receber não pode ser paga ou recebida duas vezes no mesmo mês.
 - **Cartão de crédito de verdade.** A compra gera as parcelas e cada uma cai na fatura certa, pelo dia de fechamento e de vencimento. A última parcela absorve o arredondamento, e estornos são aceitos.
 - **Multiusuário seguro.** *Row Level Security* em todas as tabelas, além de **FKs compostas `(casa_id, id)`** que impedem referenciar dados de outra casa, mesmo com o id em mãos.
-- **Testado com valores conferidos à mão.** São 276 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 83 testes unitários (Vitest).
+- **Testado com valores conferidos à mão.** São 264 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 83 testes unitários (Vitest).
 - **Tempo real.** Quando uma pessoa lança algo, a tela da outra se atualiza sozinha (Supabase Realtime, respeitando o RLS).
 
 ## Funcionalidades (MVP)
@@ -25,7 +25,7 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 | Lançamentos | Pix, boletos, receitas avulsas e transferências |
 | Contas do mês | **A receber** e **A pagar**, cada conta **fixa** (mesmo valor), **variável** (valor muda) ou **avulsa** (uma vez só) |
 | Cartões | Faturas por titular, limite disponível e as compras ("x/N" na cor de quem usou) num pop-up |
-| Planejamento | Planejado × realizado do mês por categoria (Planejado · Pago · Cartão · Total) e as **caixinhas** |
+| Planejamento | Planejado × realizado do mês por categoria (Planejado · Pago · Cartão · Total) |
 | Dívidas | Saldo, % quitado e prazo de quitação com juros (Price) |
 | Metas | Metas e reserva de emergência, com o aporte mensal necessário |
 | Configurações | Membros, contas bancárias, cartões, categorias, histórico e **exportar** (xlsx ou pdf) |
@@ -112,7 +112,7 @@ docker stop txs-test-db
 - [x] Cadastros: contas, cartões, categorias
 - [x] Lançamentos e Contas do mês (a pagar e a receber: fixas, variáveis e avulsas)
 - [x] Cartões e faturas
-- [x] Planejamento (plano do mês e caixinhas), Dívidas e Metas
+- [x] Planejamento (plano do mês), Dívidas e Metas
 - [x] Exportar (xlsx e pdf)
 - [x] Avisos de vencimento, histórico de alterações, primeiros passos e excluir carteira
 - [ ] Fase 2: importação de extratos (OFX/CSV) e Radar Financeiro

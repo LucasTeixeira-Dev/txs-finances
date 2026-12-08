@@ -8,10 +8,10 @@ import { Card, Carregando, Etiqueta, Linha, OQueE } from "@/components/ui";
 import { ROTULO_FATURA } from "@/lib/cadastros";
 import { EXPLICACAO } from "@/lib/explicacoes";
 import {
-  getAvisos, getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrevistosMes, getPrimeirosPassos,
+  getAvisos, getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrimeirosPassos,
   getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
-import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos } from "@/lib/graficos-dados";
+import { colunasPeriodo, medidoresCartoes, medidoresGastos } from "@/lib/graficos-dados";
 import { brl, competenciaDe, dataBR, hojeISO, mesParam, num, pct, somarMeses } from "@/lib/format";
 import { PASSOS, passoFeito, progresso } from "@/lib/primeiros-passos";
 import { SeletorMes } from "../seletor-mes";
@@ -35,7 +35,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const [resumo, indicadores, posicao, faturas, cartoes, gastos, uso, dividas, metas, passos,
-    periodo, previstos, avisos] =
+    periodo, avisos] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
       getIndicadores(casa.id, competencia),
@@ -48,7 +48,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       getSaldoMetas(casa.id),
       getPrimeirosPassos(casa.id),
       getResumoPeriodo(casa.id, somarMeses(competencia, -5), competencia),
-      getPrevistosMes(casa.id, competencia),
       getAvisos(casa.id, hojeISO()),
     ]);
 
@@ -246,11 +245,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
             <Linha rotulo="Faturas do mês" valor={brl(resumo?.faturas_do_mes)} />
             <Linha rotulo="Faturas a pagar" valor={brl(resumo?.faturas_falta_pagar)} />
             <Rodape href={`/contas?mes=${mes}`}>Ver contas do mês</Rodape>
-          </Card>
-
-          <Card titulo="Caixinhas do mês">
-            <ListaMedidores itens={medidoresPrevistos(previstos)} vazio="Nenhuma caixinha neste mês." />
-            <Rodape href={`/planejamento/caixinhas?mes=${mes}`}>Ver caixinhas</Rodape>
           </Card>
 
           <Card titulo="Indicadores">

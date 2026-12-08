@@ -17,7 +17,7 @@ export const ALVO_DO_BLOCO: Record<LinhaOrcamento["bloco"], AlvoOrcamento> = {
 
 const ORIGEM_PADRAO: Partial<Record<LinhaOrcamento["bloco"], string>> = {
   receitas: "rendas fixas e avulsas a receber + variáveis e entradas já recebidas",
-  consumo: "contas fixas e avulsas da categoria ou o disponível da caixinha",
+  consumo: "contas fixas e avulsas da categoria",
   dividas: "parcela combinada",
 };
 

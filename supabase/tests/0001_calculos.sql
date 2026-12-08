@@ -484,51 +484,30 @@ select ok('fn_ping roda como quem chama (sem security definer)', (select prosecd
 select ok('anon continua sem acesso a tabelas', (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r', 'v') and has_table_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, DELETE')), 0::bigint);
 
-\echo '=== Previstos (caixinhas): migration previstos'
--- Carteira "Empresa do Leo": Pets (com a subcategoria Ração) com 500 por mês desde nov/26
+\echo '=== Sem caixinhas: migration remover_caixinhas'
+-- Carteira "Empresa do Leo": Pets (com a subcategoria Ração); cada categoria tem a própria linha no Plano do mês
 insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Pets', 'despesa') returning id as c_pet \gset
 insert into categorias (casa_id, nome, tipo, pai_id) values (:'casa2', 'Ração', 'despesa', :'c_pet') returning id as c_rac \gset
 insert into categorias (casa_id, nome, tipo) values (:'casa2', 'Vendas', 'receita') returning id as c_ven \gset
 select id as cj2 from contas where casa_id = :'casa2' and nome = 'PJ' \gset
-insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (:'casa2', :'c_pet', 500, '2026-11-01') returning id as pv_pet \gset
 insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id) values
  (:'casa2', 'despesa', 'Vacina', 120, '2026-11-10', :'cj2', :'c_pet'),
  (:'casa2', 'despesa', 'Ração do ano', 1000, '2026-12-03', :'cj2', :'c_rac');
-select ok('nov: entra 500, gasta 120, sobra 380', (select acumulado || '/' || disponivel || '/' || gasto || '/' || saldo
-  from fn_previstos_mes(:'casa2', '2026-11-01')), '0/500.00/120.00/380.00');
-select ok('dez: 380 acumulado + 500 = 880; Ração (subcategoria) conta na caixinha; estourou 120',
-  (select acumulado || '/' || disponivel || '/' || gasto || '/' || estourou || '/' || situacao
-   from fn_previstos_mes(:'casa2', '2026-12-01')), '380.00/880.00/1000.00/120.00/estourado');
-select ok('jan: depois de estourar, a caixinha recomeça do zero', (select acumulado || '/' || disponivel
-  from fn_previstos_mes(:'casa2', '2027-01-01')), '0/500.00');
+select ok('a tabela das caixinhas não existe mais', to_regclass('public.previstos') is null, true);
+select ok('nem as funções delas', (select count(*) from pg_proc where proname in
+  ('fn_previstos_mes', 'fn_previsto_grupo', 'fn_reajustar_previsto', 'tg_previsto_conflito')), 0::bigint);
+select ok('nov: Pets sem planejado, gastou 120 (sem planejamento)', (select planejado || '/' || realizado || '/' || situacao
+  from fn_orcamento_mes(:'casa2', '2026-11-01') where ref_id = :'c_pet'), '0/120.00/sem_planejamento');
+select ok('dez: a Ração aparece na própria linha (1000)', (select realizado || '/' || situacao
+  from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_rac'), '1000.00/sem_planejamento');
 insert into orcamento_itens (casa_id, competencia, alvo, categoria_id, valor_planejado) values (:'casa2', '2027-02-01', 'categoria', :'c_pet', 200);
-select ok('fev: valor digitado no orçamento vira o aporte do mês (500 de jan acumulado + 200)', (select acumulado || '/' || aporte
-  || '/' || aporte_informado || '/' || disponivel from fn_previstos_mes(:'casa2', '2027-02-01')), '500.00/200.00/true/700.00');
-select ok('reajuste: novo valor a partir de mar/27 devolve outro id', fn_reajustar_previsto(:'pv_pet', '2027-03-01', 600) <> :'pv_pet'::uuid, true);
-select ok('a caixinha continua depois do reajuste (700 de fev + 600)', (select acumulado || '/' || disponivel || '/' || inicio_caixinha
-  from fn_previstos_mes(:'casa2', '2027-03-01')), '700.00/1300.00/2026-11-01');
-select ok('o passado não muda com o reajuste', (select valor_previsto from fn_previstos_mes(:'casa2', '2027-01-01')), 500.00);
--- Orçamento e Gastos mensais: a caixinha é o planejado; a subcategoria entra na principal
-select ok('orçamento dez: Pets planejado 880, realizado 1000, estourado', (select planejado || '/' || realizado || '/' || situacao
-  from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_pet'), '880.00/1000.00/estourado');
-select ok('Ração não aparece sozinha (está dentro de Pets)', (select count(*) from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_rac'), 0::bigint);
-select ok('gastos dez: Pets com o pago da Ração', (select pago_conta || '/' || total from fn_gastos_mes(:'casa2', '2026-12-01')
-  where categoria_id = :'c_pet'), '1000.00/1000.00');
-select ok('detalhe dez: o item da Ração aparece em Pets', (select count(*) from fn_gastos_itens(:'casa2', '2026-12-01') where categoria_id = :'c_pet'), 1::bigint);
-select ok('soma do detalhe = total da aba (com caixinha)', (select sum(valor) from fn_gastos_itens(:'casa2', '2026-12-01')),
+select ok('fev: o valor digitado no orçamento é o planejado de Pets (200, nada gasto)', (select planejado || '/' || situacao
+  from fn_orcamento_mes(:'casa2', '2027-02-01') where ref_id = :'c_pet'), '200.00/pendente');
+select ok('gastos dez: Ração com o próprio pago', (select pago_conta || '/' || total from fn_gastos_mes(:'casa2', '2026-12-01')
+  where categoria_id = :'c_rac'), '1000.00/1000.00');
+select ok('detalhe dez: o item da Ração fica na Ração', (select count(*) from fn_gastos_itens(:'casa2', '2026-12-01') where categoria_id = :'c_rac'), 1::bigint);
+select ok('soma do detalhe = total da aba', (select sum(valor) from fn_gastos_itens(:'casa2', '2026-12-01')),
   (select sum(total) from fn_gastos_mes(:'casa2', '2026-12-01')));
-select ok('jan: a caixinha entra no consumo planejado e no ainda falta sair', (select consumo_planejado || '/' || falta_sair_mes
-  from fn_resumo_mes(:'casa2', '2027-01-01')), '500.00/500.00');
--- Regras
-select bloqueia('previsto em categoria de receita', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_ven', '2026-12-01'));
-select bloqueia('dois previstos na mesma categoria ao mesmo tempo', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_pet', '2027-06-01'));
-select bloqueia('previsto na subcategoria enquanto a principal tem', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 100, %L)', :'casa2', :'c_rac', '2026-12-01'));
-select bloqueia('valor zero', format('insert into previstos (casa_id, categoria_id, valor, inicio_mes) values (%L, %L, 0, %L)', :'casa2', :'c_car', '2026-12-01'));
-select ok('previstos: anon sem acesso', has_table_privilege('anon', 'previstos', 'SELECT'), false);
-select ok('fn_previstos_mes: anon não executa', has_function_privilege('anon', 'fn_previstos_mes(uuid, date)', 'execute'), false);
-select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
-select ok('Ana não vê os previstos da empresa', (select count(*) from previstos where casa_id = :'casa2'), 0::bigint);
-select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
 
 \echo '=== Compra com parcelas já pagas antes do cadastro'
 insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa2', 'Cartão PJ', :'L', 5000, 5, 12) returning id as k_pj \gset
@@ -610,7 +589,7 @@ reset role;
 select ok('carteira apagada', (select count(*) from casas where id = :'casa'), 0::bigint);
 select ok('nada da carteira sobra', (select (select count(*) from lancamentos where casa_id = :'casa') + (select count(*) from compras_cartao where casa_id = :'casa')
   + (select count(*) from faturas where casa_id = :'casa') + (select count(*) from contas where casa_id = :'casa') + (select count(*) from dividas where casa_id = :'casa')
-  + (select count(*) from metas where casa_id = :'casa') + (select count(*) from membros where casa_id = :'casa') + (select count(*) from previstos where casa_id = :'casa')
+  + (select count(*) from metas where casa_id = :'casa') + (select count(*) from membros where casa_id = :'casa')
   + (select count(*) from orcamento_itens where casa_id = :'casa') + (select count(*) from recorrencias where casa_id = :'casa')), 0::bigint);
 select ok('histórico da carteira apagado também', (select count(*) from audit_log where casa_id = :'casa'), 0::bigint);
 select ok('a outra carteira do Leo continua igual', (select count(*) from lancamentos where casa_id = :'casa2'), :'lanc_casa2'::bigint);

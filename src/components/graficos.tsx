@@ -11,7 +11,7 @@ const SERIE1 = "bg-emerald-700 dark:bg-emerald-500";
 const SERIE2 = "bg-[#f47230] dark:bg-[#e76624]";
 const CRITICO = "bg-[#dc3c3d]";
 
-/** Lista "nome · valor" com uma barra fina embaixo (planejado × gasto, caixinhas, cartões por pessoa). */
+/** Lista "nome · valor" com uma barra fina embaixo (planejado × gasto, cartões por pessoa). */
 export function ListaMedidores({ itens, vazio }: { itens: Medidor[]; vazio: string }) {
   if (itens.length === 0) return <p className="text-sm text-zinc-500">{vazio}</p>;
   return (

@@ -437,23 +437,6 @@ export async function getResumoPeriodo(casaId: string, de: string, ate: string):
   return (data ?? []) as ResumoPeriodoLinha[];
 }
 
-// ---------------------------------------------------------------- previstos (caixinhas)
-
-/** C23 · fn_previstos_mes: a caixinha de cada previsto no mês */
-export type PrevistoMes = {
-  previsto_id: string; categoria_id: string; categoria: string; valor_previsto: Numero;
-  aporte: Numero; aporte_informado: boolean; acumulado: Numero; disponivel: Numero;
-  gasto: Numero; saldo: Numero; estourou: Numero; pct: Numero; situacao: SituacaoOrcamento;
-  inicio_mes: string; fim_mes: string | null; inicio_caixinha: string;
-};
-
-export async function getPrevistosMes(casaId: string, competencia: string): Promise<PrevistoMes[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: competencia });
-  if (error) throw new Error("Não foi possível carregar as caixinhas.");
-  return ((data ?? []) as PrevistoMes[]).sort((a, b) => a.categoria.localeCompare(b.categoria, "pt-BR"));
-}
-
 // ---------------------------------------------------------------- dívidas e metas (etapa 5)
 
 /** C09 · vw_saldo_dividas */

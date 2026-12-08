@@ -1,11 +1,11 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { ROTULO_FATURA, ROTULO_ORCAMENTO } from "@/lib/cadastros";
-import type { GastoCategoria, PrevistoMes, UsoPessoa } from "@/lib/dados";
-import { nomeMes, somarMeses } from "@/lib/format";
+import type { GastoCategoria, UsoPessoa } from "@/lib/dados";
+import { somarMeses } from "@/lib/format";
 import { emLotes } from "@/lib/lotes";
 import { desenharColunas, desenharMedidores, type Desenho } from "@/lib/graficos";
-import { colunasPeriodo, medidoresCartoes, medidoresGastos, medidoresPrevistos, type ResumoPeriodoLinha } from "@/lib/graficos-dados";
+import { colunasPeriodo, medidoresCartoes, medidoresGastos, type ResumoPeriodoLinha } from "@/lib/graficos-dados";
 
 /**
  * Monta as seções da exportação (RF23–RF25) a partir das MESMAS funções do banco usadas no app
@@ -21,7 +21,7 @@ export const FILTROS = [
   { id: "investimentos", rotulo: "Investimentos", descricao: "Metas e contas de investimento" },
   { id: "livre", rotulo: "Dinheiro livre", descricao: "Transferências para as contas livres" },
   { id: "orcamento", rotulo: "Planejamento", descricao: "Planejado × realizado de cada mês" },
-  { id: "graficos", rotulo: "Gráficos", descricao: "Renda × saídas por mês, despesas por categoria, caixinhas e cartões por pessoa" },
+  { id: "graficos", rotulo: "Gráficos", descricao: "Renda × saídas por mês, despesas por categoria e cartões por pessoa" },
 ] as const;
 
 export type Filtro = (typeof FILTROS)[number]["id"];
@@ -309,13 +309,12 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
   return secoes;
 }
 
-/** Gráficos do período: as mesmas funções do Painel, somadas no período (previstos: o último mês). */
+/** Gráficos do período: as mesmas funções do Painel, somadas no período. */
 async function secaoGraficos(supabase: Awaited<ReturnType<typeof createClient>>, casaId: string, de: string, ate: string, meses: string[]): Promise<Secao> {
-  const [resumo, uso, previstos] = await Promise.all([
+  const [resumo, uso] = await Promise.all([
     supabase.rpc("fn_resumo_periodo", { p_casa: casaId, p_de: de, p_ate: ate }),
     supabase.from("vw_cartao_pessoa").select("cartao_id, cartao, responsavel_id, nome, cor, valor, compras")
       .eq("casa_id", casaId).gte("competencia", de).lte("competencia", ate),
-    supabase.rpc("fn_previstos_mes", { p_casa: casaId, p_mes: ate }),
   ]);
   const gastosMes = await emLotes(meses, LOTE, (m) => supabase.rpc("fn_gastos_mes", { p_casa: casaId, p_mes: m }));
   if (resumo.error || uso.error || gastosMes.some((g) => g.error)) throw new Error("Não foi possível montar os gráficos.");
@@ -335,8 +334,6 @@ async function secaoGraficos(supabase: Awaited<ReturnType<typeof createClient>>,
   const graficos: Desenho[] = [
     desenharColunas("Renda × saídas por mês", colunas),
     desenharMedidores(`Despesas por categoria · gasto × planejado${um ? "" : " (soma do período)"}`, medidoresGastos(gastos)),
-    // Previstos: se a função ainda não existir no banco, o gráfico fica de fora (o resto sai normal)
-    ...(previstos.error ? [] : [desenharMedidores(`Caixinhas de ${nomeMes(ate)}`, medidoresPrevistos((previstos.data ?? []) as PrevistoMes[]))]),
     desenharMedidores(`Cartões por pessoa${um ? "" : " (soma do período)"}`, medidoresCartoes((uso.data ?? []) as UsoPessoa[], um)),
   ];
 

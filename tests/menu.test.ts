@@ -11,7 +11,6 @@ describe("menu", () => {
   it("o mês vai junto só para telas que mostram um mês (e as sub-abas delas)", () => {
     expect(comMes("/painel", "2027-01")).toBe("/painel?mes=2027-01");
     expect(comMes("/contas/pagar", "2027-01")).toBe("/contas/pagar?mes=2027-01");
-    expect(comMes("/planejamento/caixinhas", "2027-01")).toBe("/planejamento/caixinhas?mes=2027-01");
     expect(comMes("/dividas", "2027-01")).toBe("/dividas");
     expect(comMes("/configuracoes", "2027-01")).toBe("/configuracoes");
     expect(comMes("/painel", null)).toBe("/painel");

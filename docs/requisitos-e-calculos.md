@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.8)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.9)
 
-> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 08/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (276 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 09/12/2026
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (264 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -12,6 +12,7 @@
 - v0.6 (revisão de usabilidade): menu com 7 itens. **Início** (ex-Painel, enxuto, com "Ver detalhes do mês"); **Contas do mês** › A receber | A pagar; **Planejamento** › Plano do mês (Orçamento + Gastos mensais numa tela só) | Caixinhas (ex-Previstos); **Dívidas e metas** com sub-abas; **Exportar** dentro de Configurações; Como usar vira "Ajuda". O mês escolhido continua ao trocar de aba. Os endereços antigos redirecionam. Nenhuma regra de cálculo mudou.
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
 - v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`). Contas e cartões aparecem separados por titular. Menu com 8 itens: **Dívidas** e **Metas** viram itens próprios (e dois cards no Início). Na aba Cartões, as compras da fatura ficam no pop-up **Ver compras**.
+- v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`).
 
 ---
 
@@ -40,7 +41,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 | Contas do mês | Duas sub-abas, **A receber** e **A pagar**, com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, aparece como **lembrete sem valor** e o valor é digitado ao pagar ou receber) e **avulsa** (uma vez só, com valor e data). Fixas e variáveis valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1×. A receber também mostra **quanto o casal ganhou no mês** (ex-aba Entrada mensal) |
 | Renda no planejado | Planejado = rendas fixas e avulsas a receber + rendas variáveis e entradas **já recebidas** no mês. Nada de previsão de renda incerta |
 | Atualização | Como numa planilha: cada inclusão ou edição salva recalcula tudo na hora, sem botão de "atualizar", e a tela do outro membro também se atualiza |
-| Planejamento | **Plano do mês** (ex-Orçamento + Gastos mensais numa tela só): planejado × **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos**. Sub-aba **Caixinhas** para valores mensais que acumulam |
+| Planejamento | **Plano do mês** (ex-Orçamento + Gastos mensais numa tela só): planejado × **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos**. |
 | Dinheiro livre | Conta pessoal de cada um. O casal vê só o **total transferido** |
 | Exportação | Aba Exportar: período por mês (mês inicial → mês final), formato **xlsx ou pdf** e filtros do que incluir. O filtro Investimentos traz metas + contas de investimento (o módulo completo fica para a fase 4) |
 
@@ -48,7 +49,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 
 | Fase | Entrega |
 |---|---|
-| **1. MVP** ✅ concluída | Login, carteiras e membros, cadastros, lançamentos, cartões, contas do mês (a pagar e a receber: fixa/variável/avulsa), planejamento (plano do mês e caixinhas), dívidas, metas, Início com indicadores e avisos, histórico, exportação xlsx/pdf |
+| **1. MVP** ✅ concluída | Login, carteiras e membros, cadastros, lançamentos, cartões, contas do mês (a pagar e a receber: fixa/variável/avulsa), planejamento (plano do mês), dívidas, metas, Início com indicadores e avisos, histórico, exportação xlsx/pdf |
 | 2. Automação | Importação de extratos/faturas (OFX/CSV), categorização por regras, Radar Financeiro |
 | 3. Agente de IA | Chat que consulta os dados reais (somente leitura) usando as mesmas funções de cálculo |
 | 4. Integrações | Open Finance, investimentos, patrimônio completo |
@@ -75,7 +76,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 ### Lançamentos
 - **RF09** Tipos: receita, despesa, transferência, pagamento de fatura, pagamento de dívida, aporte e resgate de meta.
 - **RF10** Lançamentos de conta não têm responsável nem cor. Quem digitou fica registrado na auditoria.
-- **RF11** Status: efetivado ou cancelado. Só efetivados entram nos números. **Cancelar** mantém o lançamento na lista (riscado, filtro "Cancelados") e pode ser desfeito com **Reativar**; excluir apaga de vez. **Agendar** = lançar com data futura: aparece como "Agendado" e só entra no saldo quando a data chega. O status `previsto` existe no banco, mas não é usado pelo app (o nome "Previstos" é das caixinhas, RF21a).
+- **RF11** Status: efetivado ou cancelado. Só efetivados entram nos números. **Cancelar** mantém o lançamento na lista (riscado, filtro "Cancelados") e pode ser desfeito com **Reativar**; excluir apaga de vez. **Agendar** = lançar com data futura: aparece como "Agendado" e só entra no saldo quando a data chega. O status `previsto` existe no banco, mas não é usado pelo app.
 
 ### Cartões
 - **RF12** Compra lançada uma a uma: cartão, data, descrição, categoria, valor total, nº de parcelas (1–60) e **quem usou** (por padrão, quem está logado).
@@ -105,11 +106,11 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 ### Dívidas, metas e orçamento
 - **RF19** Dívidas com juros (% a.m.) e parcela combinada opcionais; juros, acréscimos, descontos e pagamentos anteriores à plataforma.
 - **RF20** Metas com valor-alvo, data-alvo e conta. Uma delas pode ser marcada como **reserva de emergência**.
-- **RF21a** **Previstos (caixinhas):** valor mensal previsto numa categoria de despesa (ex.: Pets 500). Entra todo mês, os gastos da categoria saem dela, a sobra acumula e o estouro sai da sobra do mês (C23).
+- **RF21a** ~~Previstos (caixinhas)~~: removido na v0.9.
 - **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
 
 ### Início (ex-Painel) e exportação
-- **RF22a** Gráficos no Início (renda × saídas dos últimos 6 meses, despesas por categoria, previstos e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
+- **RF22a** Gráficos no Início (renda × saídas dos últimos 6 meses, despesas por categoria e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
 - **RF22** Início com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
 
 ### Aba Exportar
@@ -276,7 +277,7 @@ Exemplo, jan/27: Salário Ana e Salário Leo **pendentes** (fixas) + Vendas ML R
 | Bloco | Padrão quando não há orçamento | Realizado |
 |---|---|---|
 | Receitas (por categoria) | Σ valor das rendas fixas e avulsas a receber da categoria + Σ do que já entrou sem valor previsto (lançado à mão ou renda variável recebida) | receitas efetivadas |
-| Consumo (por categoria) | Σ contas fixas e avulsas da categoria (ou o disponível da caixinha) | consumo C11 |
+| Consumo (por categoria) | Σ contas fixas e avulsas da categoria | consumo C11 |
 | Dívidas | parcela combinada (limitada ao saldo) | pagamentos no mês |
 | Metas | — | aportes − resgates |
 | Dinheiro livre (por membro) | — | transferências para a conta livre − devoluções |
@@ -375,19 +376,8 @@ As outras seções da aba usam C07 (cartões), C09 e C16 (dívidas), C10 e C16 (
 
 ---
 
-### C23 · Caixinhas (tabela `previstos`)
-Por categoria de despesa com previsto ativo no mês (na principal, as subcategorias entram junto):
-
-| | Fórmula |
-|---|---|
-| Aporte do mês | valor digitado no Orçamento da categoria naquele mês; senão, o valor do previsto |
-| Gasto do mês | consumo (C11) da categoria + subcategorias; cartão no mês da fatura |
-| Acumulado | máx(0; acumulado anterior + aporte − gasto), mês a mês desde o início da caixinha (reajustes não zeram) |
-| Disponível · Saldo · Estourou | acumulado + aporte · disponível − gasto · máx(0; gasto − disponível) |
-
-Na C16, a categoria com caixinha tem planejado = disponível e realizado = gasto do grupo; a subcategoria não aparece sozinha. Assim a caixinha entra na sobra planejada e no "ainda falta sair" (C17), sem reservar o mesmo dinheiro duas vezes.
-
-Exemplo, Pets 500/mês: nov gasta 120 → acumula 380; dez disponível 880, gasta 1.000 → estourou 120 (sai da sobra de dez); jan recomeça com 500.
+### C23 · Caixinhas (removida na v0.9)
+As caixinhas (tabela `previstos`) foram removidas pela migration `remover_caixinhas`: ninguém usava e elas se confundiam com as metas. O código C23 fica reservado para não renumerar os outros.
 
 ## 6. Requisitos não funcionais
 
@@ -414,11 +404,11 @@ Exemplo, Pets 500/mês: nov gasta 120 → acumula 380; dez disponível 880, gast
 
 ## 7. Telas do MVP
 1. Login / cadastro e onboarding
-2. **Início** (avisos, disponível para gastar, sobra, ainda falta sair, renda × saídas, despesas por categoria, cartões com fatura, limite e uso por pessoa C12b, dívidas, metas e reservas; recolhido em "Ver detalhes do mês": resumo C17, entradas, indicadores C18, posição C19 e caixinhas)
+2. **Início** (avisos, disponível para gastar, sobra, ainda falta sair, renda × saídas, despesas por categoria, cartões com fatura, limite e uso por pessoa C12b, dívidas, metas e reservas; recolhido em "Ver detalhes do mês": resumo C17, entradas, indicadores C18 e posição C19)
 3. **Lançamentos** (lista + lançamento rápido)
 4. **Contas do mês** › A receber | A pagar (fixas, variáveis e avulsas; cadastro + visão do mês com os botões Receber e Pagar)
 5. **Cartões** (faturas por mês, separadas por titular; limite; as compras com "x/N" na cor de quem usou ficam no pop-up "Ver compras")
-6. **Planejamento** › Plano do mês (planejado × realizado de todos os blocos, C16, com o detalhe por categoria da C22) | Caixinhas (C23)
+6. **Planejamento** › Plano do mês (planejado × realizado de todos os blocos, C16, com o detalhe por categoria da C22)
 7. **Dívidas**
 8. **Metas** (metas e reservas)
 9. **Configurações** › Membros | Contas bancárias | Cartões | Categorias | Histórico | Exportar (período + xlsx/pdf + filtros)

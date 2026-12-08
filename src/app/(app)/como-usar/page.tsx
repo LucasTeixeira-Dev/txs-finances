@@ -93,12 +93,6 @@ export default function PaginaComoUsar() {
             vez só). O botão <strong>Pagar</strong> registra o pagamento. Se o valor de uma fixa mudar, use <strong>Novo valor
             a partir de…</strong>: os meses anteriores ficam como estavam.
           </Passo>
-          <Passo titulo="Caixinhas" href="/planejamento/caixinhas">
-            Gastos que acontecem quase todo mês mas variam: pets, beleza, lazer, farmácia. Defina quanto entra por mês em cada
-            um (ex.: Pets 500). Cada gasto da categoria, na conta ou no cartão, sai da caixinha; o que sobrar
-            <strong> acumula</strong> para o mês seguinte. Se estourar, o excesso sai da sobra do mês e a caixinha recomeça do
-            zero. Ficam em <strong>Planejamento › Caixinhas</strong>, e o que ainda está reservado já aparece como &ldquo;ainda falta sair&rdquo; no Início.
-          </Passo>
           <Passo titulo="Dívidas" href="/dividas">
             Em <Link href="/dividas" className={LINK}>Dívidas</Link>, cadastre o que vocês devem com saldo, juros e parcela
             combinada.
@@ -140,7 +134,7 @@ export default function PaginaComoUsar() {
         <Passos>
           <Passo titulo="Planejamento" href="/planejamento">
             Uma tela só com o planejado e o que aconteceu: receitas, despesas por categoria, dívidas, metas e o dinheiro livre
-            de cada um. Muitos valores já vêm <strong>automaticamente</strong> (contas fixas e avulsas, parcela da dívida, caixinhas); use
+            de cada um. Muitos valores já vêm <strong>automaticamente</strong> (contas fixas e avulsas, parcela da dívida); use
             <strong> Ajustar planejado</strong> na linha para mudar só aquele mês. No mês seguinte, use <strong>Copiar
             planejado</strong> do mês anterior (nunca sobrescreve o que já foi ajustado).
           </Passo>

@@ -46,7 +46,6 @@ export const TIPOS_HISTORICO = [
   { valor: "compras", rotulo: "Compras no cartão", tabelas: ["compras_cartao"] },
   { valor: "faturas", rotulo: "Faturas", tabelas: ["faturas"] },
   { valor: "recorrencias", rotulo: "Contas a pagar e a receber", tabelas: ["recorrencias"] },
-  { valor: "previstos", rotulo: "Caixinhas", tabelas: ["previstos"] },
   { valor: "orcamento", rotulo: "Planejamento", tabelas: ["orcamento_itens"] },
   { valor: "dividas", rotulo: "Dívidas", tabelas: ["dividas", "movimentos_divida"] },
   { valor: "metas", rotulo: "Metas", tabelas: ["metas"] },
