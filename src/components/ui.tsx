@@ -13,6 +13,19 @@ export function Card({ titulo, children, className = "" }: { titulo?: string; ch
   );
 }
 
+/** Bloco de uma pessoa (contas e cartões por titular): fundo cinza, título com a bolinha da cor dela. */
+export function BlocoGrupo({ titulo, cor, children }: { titulo: string; cor: string | null; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800/60">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+        {cor && <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: cor }} />}
+        {titulo}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 export function Botao({ variante = "primario", className = "", ...props }: ComponentProps<"button"> & { variante?: "primario" | "secundario" }) {
   const estilo =
     variante === "primario"

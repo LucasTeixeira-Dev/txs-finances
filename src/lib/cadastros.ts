@@ -1,6 +1,6 @@
 /** Rótulos dos cadastros, usados tanto nas páginas (servidor) quanto nos formulários (cliente). */
 
-import type { Categoria, Conta, TipoConta, TipoLancamento } from "@/lib/dados";
+import type { Categoria, Conta, Membro, TipoConta, TipoLancamento } from "@/lib/dados";
 
 export const TIPOS_CONTA: { valor: TipoConta; rotulo: string }[] = [
   { valor: "corrente", rotulo: "Conta corrente" },
@@ -49,6 +49,31 @@ export function opcoesConta(contas: Conta[], { comLivre = false, incluirId }: { 
   return contas
     .filter((c) => (c.ativa && (comLivre || c.tipo !== "livre")) || c.id === incluirId)
     .map((c) => ({ valor: c.id, rotulo: c.rotulo + (c.tipo === "livre" ? " (livre)" : "") + (c.ativa ? "" : " (inativa)") }));
+}
+
+export type GrupoTitular<T> = { chave: string; titulo: string; cor: string | null; itens: T[] };
+
+/**
+ * Contas ou cartões separados por titular: quem está usando primeiro, depois os outros membros
+ * na ordem da carteira e, por último, os sem titular. Grupo vazio não aparece.
+ */
+export function agruparPorTitular<T extends { titular_id: string | null }>(
+  itens: T[], membros: Pick<Membro, "usuario_id" | "nome" | "cor">[], usuarioId: string,
+): GrupoTitular<T>[] {
+  const ordem = [...membros].sort((a, b) => Number(b.usuario_id === usuarioId) - Number(a.usuario_id === usuarioId));
+  const grupos: GrupoTitular<T>[] = ordem.map((m) => ({
+    chave: m.usuario_id,
+    titulo: m.usuario_id === usuarioId ? `${m.nome} (você)` : m.nome,
+    cor: m.cor,
+    itens: itens.filter((i) => i.titular_id === m.usuario_id),
+  }));
+  // o titular é sempre membro (FK); quem não casar com nenhum grupo fica no último, para nunca sumir da lista
+  const membrosIds = new Set(membros.map((m) => m.usuario_id));
+  grupos.push({
+    chave: "sem-titular", titulo: "Da carteira (sem titular)", cor: null,
+    itens: itens.filter((i) => i.titular_id === null || !membrosIds.has(i.titular_id)),
+  });
+  return grupos.filter((g) => g.itens.length > 0);
 }
 
 /** C07 · situação da fatura */

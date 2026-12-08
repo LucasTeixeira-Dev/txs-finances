@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir, FormularioValor } from "@/components/formularios";
 import { FormularioPagamento } from "@/components/recorrencias";
-import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
-import { opcoesCategoria, opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
+import { Card, Carregando, Etiqueta, Expansivel, Linha, BlocoGrupo } from "@/components/ui";
+import { agruparPorTitular, opcoesCategoria, opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
 import {
   getCartoes, getCasa, getCategorias, getCompras, getContas, getFaturasMes, getMembros, getParcelasMes, getUsoPorPessoa,
   getUsuario, type Cartao, type Compra, type Fatura, type Parcela,
@@ -61,14 +61,18 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
         <Card><p className="text-sm text-zinc-500">Nenhum cartão cadastrado. Cadastre em Configurações › Cartões.</p></Card>
       )}
 
-      {visiveis.map((k) => (
-        <CartaoDoMes
-          key={k.id}
-          cartao={k}
-          fatura={faturas.find((f) => f.cartao_id === k.id)}
-          parcelas={parcelas.filter((p) => p.cartao_id === k.id)}
-          ctx={ctx}
-        />
+      {agruparPorTitular(visiveis, membros, usuario.id).map((g) => (
+        <BlocoGrupo key={g.chave} titulo={g.titulo} cor={g.cor}>
+          {g.itens.map((k) => (
+            <CartaoDoMes
+              key={k.id}
+              cartao={k}
+              fatura={faturas.find((f) => f.cartao_id === k.id)}
+              parcelas={parcelas.filter((p) => p.cartao_id === k.id)}
+              ctx={ctx}
+            />
+          ))}
+        </BlocoGrupo>
       ))}
 
       {uso.length > 0 && (
@@ -104,7 +108,7 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
   const falta = num(f?.falta_pagar) ?? 0;
   const diferenca = num(f?.diferenca_nao_lancada);
   return (
-    <Card titulo={`${k.rotulo}${k.ativo ? "" : " (inativo)"}`}>
+    <Card titulo={`${k.nome}${k.ativo ? "" : " (inativo)"}`}>
       {k.limite !== null && (
         <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
           Limite {brl(k.limite)} · usado {brl(k.usado)} ({pct(k.pct_usado)}) · disponível <strong>{brl(k.disponivel)}</strong>
