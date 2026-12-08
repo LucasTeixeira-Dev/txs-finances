@@ -154,7 +154,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
             {" "}<strong>saldo de hoje</strong>. A conta <strong>livre</strong> é o dinheiro pessoal de cada um: o app não
             controla o que se gasta dentro dela.
           </>}
-          itens={contas.filter((c) => c.ativa).map((c) => ({ nome: c.nome }))}
+          itens={contas.filter((c) => c.ativa).map((c) => ({ nome: c.rotulo }))}
           href="/configuracoes/contas"
         >
           <JanelaCadastro rotulo="Nova conta">
@@ -171,7 +171,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
             Cartões de crédito com limite, <strong>dia de fechamento</strong> e <strong>dia de vencimento</strong>. Esses dias
             decidem em qual fatura cada compra cai. Não usa cartão? Pule.
           </>}
-          itens={cartoes.filter((k) => k.ativo).map((k) => ({ nome: k.nome }))}
+          itens={cartoes.filter((k) => k.ativo).map((k) => ({ nome: k.rotulo }))}
           href="/configuracoes/cartoes"
         >
           <JanelaCadastro rotulo="Novo cartão">

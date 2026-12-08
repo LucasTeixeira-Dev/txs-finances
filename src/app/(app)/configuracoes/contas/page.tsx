@@ -60,7 +60,7 @@ function Lista({ contas, membros, hoje }: { contas: Conta[]; membros: Membro[]; 
         <li key={c.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-1 text-sm">
             <span className="flex flex-wrap items-center gap-2 font-medium">
-              {c.nome}
+              {c.rotulo}
               {!c.ativa && <Etiqueta>Inativa</Etiqueta>}
             </span>
             <span className="text-zinc-500">

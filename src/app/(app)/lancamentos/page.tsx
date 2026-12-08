@@ -58,7 +58,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
     categoriasDespesa: opcoesCategoria(categorias, "despesa"),
     categoriasReceita: opcoesCategoria(categorias, "receita"),
   };
-  const nomeConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const nomeConta = new Map(contas.map((c) => [c.id, c.rotulo]));
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const lista = !filtro ? lancamentos
     : filtro === "cancelado" ? lancamentos.filter((l) => l.status === "cancelado")

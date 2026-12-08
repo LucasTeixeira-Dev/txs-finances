@@ -45,7 +45,7 @@ export async function salvarConta(_estado: EstadoForm, formData: FormData): Prom
   const { error } = id
     ? await supabase.from("contas").update(registro).eq("casa_id", casa.id).eq("id", id)
     : await supabase.from("contas").insert({ ...registro, casa_id: casa.id });
-  if (error) return { erro: mensagemErro(error, "Já existe uma conta com esse nome."), valores };
+  if (error) return { erro: mensagemErro(error, "Já existe uma conta com esse nome e esse titular."), valores };
 
   revalidatePath(CAMINHO);
   return { ok: id ? "Conta atualizada!" : "Conta criada!" };

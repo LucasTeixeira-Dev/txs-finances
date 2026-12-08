@@ -14,7 +14,7 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 - **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta a pagar ou a receber não pode ser paga ou recebida duas vezes no mesmo mês.
 - **Cartão de crédito de verdade.** A compra gera as parcelas e cada uma cai na fatura certa, pelo dia de fechamento e de vencimento. A última parcela absorve o arredondamento, e estornos são aceitos.
 - **Multiusuário seguro.** *Row Level Security* em todas as tabelas, além de **FKs compostas `(casa_id, id)`** que impedem referenciar dados de outra casa, mesmo com o id em mãos.
-- **Testado com valores conferidos à mão.** São 263 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 79 testes unitários (Vitest).
+- **Testado com valores conferidos à mão.** São 276 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 79 testes unitários (Vitest).
 - **Tempo real.** Quando uma pessoa lança algo, a tela da outra se atualiza sozinha (Supabase Realtime, respeitando o RLS).
 
 ## Funcionalidades (MVP)

@@ -694,3 +694,36 @@ insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_destino_id
 values (:'casa2', 'receita', 'Venda agendada', 50, '2026-12-20', :'c_nova', :'c_ven', 'avulsa');
 select ok('agendado (data futura) ainda não mexe no saldo', (select saldo from vw_saldo_contas where id = :'c_nova'), 1200.00);
 reset role;
+
+\echo '=== Mesmo nome com titular diferente (migration nome_por_titular)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select fn_adicionar_membro(:'casa2', 'ana@exemplo.com', '#DB2777') \g /dev/null
+insert into contas (casa_id, nome, tipo, titular_id, data_saldo_inicial) values (:'casa2', 'Banco do Brasil', 'corrente', :'L', '2026-12-01') returning id as bb_leo \gset
+insert into contas (casa_id, nome, tipo, titular_id, data_saldo_inicial) values (:'casa2', 'Banco do Brasil', 'corrente', :'B', '2026-12-01') returning id as bb_ana \gset
+insert into contas (casa_id, nome, tipo, data_saldo_inicial) values (:'casa2', 'Banco do Brasil', 'corrente', '2026-12-01') returning id as bb_cart \gset
+select ok('3 contas "Banco do Brasil": Leo, Ana e da carteira', (select count(*) from contas where casa_id = :'casa2' and nome = 'Banco do Brasil'), 3::bigint);
+select bloqueia('mesmo nome e mesmo titular', format('insert into contas (casa_id, nome, tipo, titular_id, data_saldo_inicial) values (%L, %L, %L, %L, %L)',
+  :'casa2', 'Banco do Brasil', 'corrente', :'L', '2026-12-01'));
+select bloqueia('mesmo nome, as duas sem titular', format('insert into contas (casa_id, nome, tipo, data_saldo_inicial) values (%L, %L, %L, %L)',
+  :'casa2', 'PJ', 'corrente', '2026-12-01'));
+select ok('rótulo com o titular quando o nome se repete', (select string_agg(fn_rotulo_conta(id), ' | ' order by fn_rotulo_conta(id)) from contas
+  where id in (:'bb_leo', :'bb_ana', :'bb_cart')), 'Banco do Brasil · ana | Banco do Brasil · carteira | Banco do Brasil · leo');
+select ok('nome único continua igual', fn_rotulo_conta(:'cj2'), 'PJ');
+select ok('saldo das contas traz o rótulo', (select rotulo || ' / ' || nome from vw_saldo_contas where id = :'bb_ana'), 'Banco do Brasil · ana / Banco do Brasil');
+
+insert into cartoes (casa_id, nome, titular_id, limite, dia_fechamento, dia_vencimento) values (:'casa2', 'Cartão PJ', :'B', 3000, 5, 14) returning id as k_pj_ana \gset
+select bloqueia('cartão com mesmo nome e mesmo titular', format('insert into cartoes (casa_id, nome, titular_id, dia_fechamento, dia_vencimento) values (%L, %L, %L, 5, 14)',
+  :'casa2', 'Cartão PJ', :'L'));
+select ok('cartão: rótulo com o titular', fn_rotulo_cartao(:'k_pj') || ' / ' || fn_rotulo_cartao(:'k_pj_ana'), 'Cartão PJ · leo / Cartão PJ · ana');
+insert into cartoes (casa_id, nome, titular_id, dia_fechamento, dia_vencimento) values (:'casa2', 'Único', :'L', 5, 14) returning id as k_unico \gset
+select ok('cartão com nome único continua igual', fn_rotulo_cartao(:'k_unico'), 'Único');
+select ok('fatura e limite mostram o rótulo', (select string_agg(distinct cartao, ',') from vw_faturas where cartao_id = :'k_pj')
+  || ' / ' || (select rotulo from vw_limite_cartoes where id = :'k_pj'), 'Cartão PJ · leo / Cartão PJ · leo');
+select ok('parcelas e uso por pessoa mostram o rótulo', (select string_agg(distinct cartao, ',') from vw_parcelas where cartao_id = :'k_pj')
+  || ' / ' || (select string_agg(distinct cartao, ',') from vw_cartao_pessoa where cartao_id = :'k_pj'), 'Cartão PJ · leo / Cartão PJ · leo');
+select ok('exportação mostra o rótulo do cartão e da conta', (select count(*) filter (where cartao = 'Cartão PJ · leo') > 0 from fn_movimentos_periodo(:'casa2', '2026-01-01', '2027-12-01')), true);
+
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso: rótulo vazio (RLS)', fn_rotulo_conta(:'bb_leo') is null and fn_rotulo_cartao(:'k_pj') is null, true);
+reset role;

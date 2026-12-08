@@ -49,9 +49,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/configurac
 
   const nomes: NomesHistorico = {
     pessoas: new Map(membros.map((m) => [m.usuario_id, m.nome])),
-    contas: new Map(contas.map((c) => [c.id, c.nome])),
+    contas: new Map(contas.map((c) => [c.id, c.rotulo])),
     categorias: new Map(categorias.map((c) => [c.id, c.nome])),
-    cartoes: new Map(cartoes.map((c) => [c.id, c.nome])),
+    cartoes: new Map(cartoes.map((c) => [c.id, c.rotulo])),
     dividas: new Map(dividas.map((d) => [d.id, d.credor])),
     metas: new Map(metas.map((m) => [m.id, m.nome])),
   };

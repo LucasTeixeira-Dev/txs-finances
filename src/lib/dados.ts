@@ -175,6 +175,8 @@ export type Conta = {
   saldo_inicial: Numero; data_saldo_inicial: string; ativa: boolean;
   /** C05 · calculado pela vw_saldo_contas (null em conta livre) */
   saldo: Numero;
+  /** nome para exibir: "Nome · Titular" quando o nome se repete na carteira (fn_rotulo_conta) */
+  rotulo: string;
 };
 
 export type Cartao = {
@@ -183,6 +185,8 @@ export type Cartao = {
   tem_compras: boolean;
   /** C08 · calculados pela vw_limite_cartoes */
   usado: Numero; disponivel: Numero; pct_usado: Numero;
+  /** nome para exibir: "Nome · Titular" quando o nome se repete na carteira (fn_rotulo_cartao) */
+  rotulo: string;
 };
 
 export type Categoria = {
@@ -196,11 +200,14 @@ export async function getContas(casaId: string): Promise<Conta[]> {
     supabase.from("contas")
       .select("id, nome, tipo, instituicao, titular_id, saldo_inicial, data_saldo_inicial, ativa")
       .eq("casa_id", casaId).order("nome"),
-    supabase.from("vw_saldo_contas").select("id, saldo").eq("casa_id", casaId),
+    supabase.from("vw_saldo_contas").select("id, saldo, rotulo").eq("casa_id", casaId),
   ]);
   if (contas.error || saldos.error) throw new Error("Não foi possível carregar as contas.");
-  const saldoPorId = new Map((saldos.data ?? []).map((s) => [s.id as string, s.saldo as Numero]));
-  return (contas.data ?? []).map((c) => ({ ...c, saldo: saldoPorId.get(c.id) ?? null }) as Conta);
+  const saldoPorId = new Map((saldos.data ?? []).map((s) => [s.id as string, s]));
+  return (contas.data ?? []).map((c) => {
+    const s = saldoPorId.get(c.id);
+    return { ...c, saldo: (s?.saldo as Numero) ?? null, rotulo: (s?.rotulo as string | null) ?? c.nome } as Conta;
+  });
 }
 
 export async function getCartoes(casaId: string): Promise<Cartao[]> {
@@ -209,14 +216,17 @@ export async function getCartoes(casaId: string): Promise<Cartao[]> {
     supabase.from("cartoes")
       .select("id, nome, instituicao, titular_id, limite, dia_fechamento, dia_vencimento, conta_pagamento_id, ativo, compras_cartao(count)")
       .eq("casa_id", casaId).order("nome"),
-    supabase.from("vw_limite_cartoes").select("id, usado, disponivel, pct_usado").eq("casa_id", casaId),
+    supabase.from("vw_limite_cartoes").select("id, usado, disponivel, pct_usado, rotulo").eq("casa_id", casaId),
   ]);
   if (cartoes.error || limites.error) throw new Error("Não foi possível carregar os cartões.");
   const limitePorId = new Map((limites.data ?? []).map((l) => [l.id as string, l]));
   return (cartoes.data ?? []).map(({ compras_cartao, ...k }) => {
     const l = limitePorId.get(k.id);
     const compras = (compras_cartao as unknown as { count: number }[] | null)?.[0]?.count ?? 0;
-    return { ...k, tem_compras: compras > 0, usado: l?.usado ?? null, disponivel: l?.disponivel ?? null, pct_usado: l?.pct_usado ?? null } as Cartao;
+    return {
+      ...k, tem_compras: compras > 0, usado: l?.usado ?? null, disponivel: l?.disponivel ?? null, pct_usado: l?.pct_usado ?? null,
+      rotulo: l?.rotulo ?? k.nome,
+    } as Cartao;
   });
 }
 

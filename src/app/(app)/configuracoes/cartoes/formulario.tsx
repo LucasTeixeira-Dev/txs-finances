@@ -56,7 +56,7 @@ export function FormularioCartao({ cartao, membros, contas }: Props) {
           defaultValue={v?.conta_pagamento_id ?? cartao?.conta_pagamento_id ?? ""}>
           <option value="">Escolher na hora de pagar</option>
           {contas.map((c) => (
-            <option key={c.id} value={c.id}>{c.nome}{c.ativa ? "" : " (inativa)"}</option>
+            <option key={c.id} value={c.id}>{c.rotulo}{c.ativa ? "" : " (inativa)"}</option>
           ))}
         </Selecao>
       </div>

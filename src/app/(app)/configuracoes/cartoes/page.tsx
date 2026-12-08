@@ -53,7 +53,7 @@ type PropsLista = { cartoes: Cartao[]; membros: Membro[]; contas: Conta[]; conta
 
 function Lista({ cartoes, membros, contas, contasPagamento }: PropsLista) {
   const nomeMembro = new Map(membros.map((m) => [m.usuario_id, m.nome]));
-  const nomeConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const nomeConta = new Map(contas.map((c) => [c.id, c.rotulo]));
   return (
     <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
       {cartoes.map((k) => {
@@ -65,7 +65,7 @@ function Lista({ cartoes, membros, contas, contasPagamento }: PropsLista) {
           <li key={k.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex flex-col gap-1 text-sm">
               <span className="flex flex-wrap items-center gap-2 font-medium">
-                {k.nome}
+                {k.rotulo}
                 {!k.ativo && <Etiqueta>Inativo</Etiqueta>}
               </span>
               <span className="text-zinc-500">

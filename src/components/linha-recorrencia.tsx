@@ -24,14 +24,14 @@ export async function carregarContexto(casaId: string, competencia: string, tipo
     usuarioId: usuario.id,
     nomes: {
       categoria: new Map(categorias.map((c) => [c.id, c.nome])),
-      conta: new Map(contas.map((c) => [c.id, c.nome])),
-      cartao: new Map(cartoes.map((k) => [k.id, k.nome])),
+      conta: new Map(contas.map((c) => [c.id, c.rotulo])),
+      cartao: new Map(cartoes.map((k) => [k.id, k.rotulo])),
       membro: new Map(membros.map((m) => [m.usuario_id, m.nome])),
     },
     opcoes: {
       categorias: opcoesCategoria(categorias, tipo),
       contas: opcoesConta(contas),
-      cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.nome })),
+      cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.rotulo })),
       membros: membros.map((m) => ({ valor: m.usuario_id, rotulo: m.nome })),
     },
   };

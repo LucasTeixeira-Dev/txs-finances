@@ -138,7 +138,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
                   <li key={k.id} className="flex flex-col gap-1">
                     <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="flex flex-wrap items-center gap-2 font-medium">
-                        {k.nome}
+                        {k.rotulo}
                         {f && <Etiqueta>{ROTULO_FATURA[f.situacao]}</Etiqueta>}
                       </span>
                       {f ? (
@@ -150,7 +150,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
                     {k.limite !== null && (
                       <>
                         <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="progressbar"
-                          aria-valuenow={usado} aria-valuemin={0} aria-valuemax={100} aria-label={`${k.nome}: ${pct(k.pct_usado)} do limite usado`}>
+                          aria-valuenow={usado} aria-valuemin={0} aria-valuemax={100} aria-label={`${k.rotulo}: ${pct(k.pct_usado)} do limite usado`}>
                           <div className={`h-full rounded-full ${usado >= 80 ? "bg-red-700" : "bg-emerald-700"}`} style={{ width: `${usado}%` }} />
                         </div>
                         <span className="text-xs text-zinc-500 tabular-nums">limite disponível {brl(k.disponivel)} · {pct(k.pct_usado)} usado</span>

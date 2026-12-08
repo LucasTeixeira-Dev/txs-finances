@@ -46,7 +46,7 @@ export async function salvarCartao(_estado: EstadoForm, formData: FormData): Pro
   const { error } = id
     ? await supabase.from("cartoes").update(registro).eq("casa_id", casa.id).eq("id", id)
     : await supabase.from("cartoes").insert({ ...registro, casa_id: casa.id });
-  if (error) return { erro: mensagemErro(error, "Já existe um cartão com esse nome."), valores };
+  if (error) return { erro: mensagemErro(error, "Já existe um cartão com esse nome e esse titular."), valores };
 
   revalidatePath(CAMINHO);
   return { ok: id ? "Cartão atualizado!" : "Cartão criado!" };

@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.7)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.8)
 
-> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 04/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (263 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 08/12/2026
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (276 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -11,6 +11,7 @@
 - v0.5: renda **fixa / variável / avulsa**; aba **Contas** com Contas fixas e **Contas mensais** (variáveis, lembrete sem valor); planejado da renda = fixa + o que já foi lançado; atualização automática.
 - v0.6 (revisão de usabilidade): menu com 7 itens. **Início** (ex-Painel, enxuto, com "Ver detalhes do mês"); **Contas do mês** › A receber | A pagar; **Planejamento** › Plano do mês (Orçamento + Gastos mensais numa tela só) | Caixinhas (ex-Previstos); **Dívidas e metas** com sub-abas; **Exportar** dentro de Configurações; Como usar vira "Ajuda". O mês escolhido continua ao trocar de aba. Os endereços antigos redirecionam. Nenhuma regra de cálculo mudou.
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
+- v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`).
 
 ---
 
@@ -67,8 +68,8 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF05** Assistente em passos: casa → membros e cores → contas com saldo inicial e data → cartões → categorias → contas a receber → contas a pagar → dívidas → metas. Cada passo pode ser pulado e retomado depois. A carteira nova abre direto no assistente (`/primeiros-passos`), que usa os mesmos formulários das telas. Um passo conta como feito quando tem pelo menos um cadastro (membros: duas pessoas). O Início mostra o card enquanto falta algum passo, com **Continuar de onde parei** e **Não mostrar mais**; esconder vale para a carteira toda, em qualquer aparelho (`casas.primeiros_passos_ocultos_em`), e dá para mostrar de novo no próprio assistente.
 
 ### Cadastros
-- **RF06** Contas: corrente, poupança, carteira, investimento e livre (pessoal, com titular).
-- **RF07** Cartões: nome, titular, limite, dia de fechamento, dia de vencimento e conta de pagamento padrão.
+- **RF06** Contas: corrente, poupança, carteira, investimento e livre (pessoal, com titular). O nome só não pode se repetir com o mesmo titular; nome repetido aparece como "Nome · Titular".
+- **RF07** Cartões: nome, titular, limite, dia de fechamento, dia de vencimento e conta de pagamento padrão. Mesma regra de nome das contas.
 - **RF08** Categorias de receita e despesa, marcadas como essencial ou não, com cor e subcategoria opcionais.
 
 ### Lançamentos

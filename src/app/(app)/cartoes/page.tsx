@@ -39,7 +39,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
   const compras = await getCompras(casa.id, [...new Set(parcelas.map((p) => p.compra_id))]);
   const hoje = hojeISO();
   const opcoes: OpcoesCompra = {
-    cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.nome, fechamento: k.dia_fechamento, vencimento: k.dia_vencimento })),
+    cartoes: cartoes.filter((k) => k.ativo).map((k) => ({ valor: k.id, rotulo: k.rotulo, fechamento: k.dia_fechamento, vencimento: k.dia_vencimento })),
     categorias: opcoesCategoria(categorias, "despesa"),
     membros: membros.map((m) => ({ valor: m.usuario_id, rotulo: m.nome })),
   };
@@ -104,7 +104,7 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
   const falta = num(f?.falta_pagar) ?? 0;
   const diferenca = num(f?.diferenca_nao_lancada);
   return (
-    <Card titulo={`${k.nome}${k.ativo ? "" : " (inativo)"}`}>
+    <Card titulo={`${k.rotulo}${k.ativo ? "" : " (inativo)"}`}>
       {k.limite !== null && (
         <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
           Limite {brl(k.limite)} · usado {brl(k.usado)} ({pct(k.pct_usado)}) · disponível <strong>{brl(k.disponivel)}</strong>
@@ -144,10 +144,10 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
             {falta > 0 && (
               <Expansivel rotulo="Pagar fatura" destaque>
                 <FormularioPagamento
-                  acao={pagarFatura.bind(null, f.id, `Fatura ${k.nome} ${nomeMes(f.competencia)}`)}
+                  acao={pagarFatura.bind(null, f.id, `Fatura ${k.rotulo} ${nomeMes(f.competencia)}`)}
                   tipo="despesa"
                   forma="conta"
-                  descricao={`Fatura ${k.nome} ${nomeMes(f.competencia)}`}
+                  descricao={`Fatura ${k.rotulo} ${nomeMes(f.competencia)}`}
                   valorPadrao={valorParaCampo(falta)}
                   dataPadrao={dataSugerida(ctx.competencia, f.data_vencimento, ctx.hoje)}
                   contaPadrao={k.conta_pagamento_id}

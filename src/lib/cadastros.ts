@@ -48,7 +48,7 @@ export function opcoesCategoria(categorias: Categoria[], tipo: "receita" | "desp
 export function opcoesConta(contas: Conta[], { comLivre = false, incluirId }: { comLivre?: boolean; incluirId?: string | null } = {}): Opcao[] {
   return contas
     .filter((c) => (c.ativa && (comLivre || c.tipo !== "livre")) || c.id === incluirId)
-    .map((c) => ({ valor: c.id, rotulo: c.nome + (c.tipo === "livre" ? " (livre)" : "") + (c.ativa ? "" : " (inativa)") }));
+    .map((c) => ({ valor: c.id, rotulo: c.rotulo + (c.tipo === "livre" ? " (livre)" : "") + (c.ativa ? "" : " (inativa)") }));
 }
 
 /** C07 · situação da fatura */
