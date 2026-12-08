@@ -54,6 +54,8 @@ function ItemMeta({ m, cadastro, contas, hoje }: { m: SaldoMeta; cadastro?: Meta
   const progresso = Math.max(0, Math.min(100, num(m.pct) ?? 0));
   const temAlvo = m.valor_alvo !== null;
   const concluida = temAlvo && (num(m.falta) ?? 0) === 0;
+  // Onde o dinheiro da meta fica (opcional): guardar leva para lá e resgatar traz de volta
+  const ondeFica = cadastro?.conta_id ? contas.find((c) => c.valor === cadastro.conta_id)?.rotulo ?? null : null;
   return (
     <li className="flex flex-col gap-3 py-3">
       <div className="flex flex-col gap-1 text-sm">
@@ -72,6 +74,7 @@ function ItemMeta({ m, cadastro, contas, hoje }: { m: SaldoMeta; cadastro?: Meta
             <div className="h-full rounded-full bg-emerald-700" style={{ width: `${progresso}%` }} />
           </div>
         )}
+        {ondeFica && <span className="text-zinc-500">Fica em {ondeFica}</span>}
         <span className="text-zinc-600 dark:text-zinc-400">
           {m.data_alvo && <>Até {dataBR(m.data_alvo)} ({m.meses_restantes} {m.meses_restantes === 1 ? "mês" : "meses"})</>}
           {m.aporte_mensal_necessario !== null && <> · guardar <strong>{brl(m.aporte_mensal_necessario)}/mês</strong></>}
@@ -79,14 +82,16 @@ function ItemMeta({ m, cadastro, contas, hoje }: { m: SaldoMeta; cadastro?: Meta
           {m.previsao_conclusao && <> · nesse ritmo, termina em {nomeMes(m.previsao_conclusao)}</>}
         </span>
       </div>
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <Expansivel rotulo="Guardar" destaque>
           <FormularioPagamento
             acao={movimentarMeta.bind(null, m.id, "aporte_meta", `Guardar em ${m.nome}`)}
             tipo="despesa" forma="conta" descricao={`Guardar em ${m.nome}`}
             valorPadrao={m.aporte_mensal_necessario !== null ? valorParaCampo(m.aporte_mensal_necessario) : ""}
             dataPadrao={hoje} contaPadrao={null} contas={contas}
-            dica="Guardar não é despesa: o dinheiro sai da conta e vai para a meta."
+            dica={ondeFica
+              ? `Guardar não é despesa: o dinheiro sai da conta escolhida e vai para ${ondeFica}. Se escolher ${ondeFica}, o saldo não muda e o valor só fica separado para a meta.`
+              : "Guardar não é despesa: o saldo da conta não muda; o valor só fica separado para a meta e deixa de contar no Disponível para gastar."}
             botao="Guardar"
           />
         </Expansivel>
@@ -96,7 +101,9 @@ function ItemMeta({ m, cadastro, contas, hoje }: { m: SaldoMeta; cadastro?: Meta
               acao={movimentarMeta.bind(null, m.id, "resgate_meta", `Resgate de ${m.nome}`)}
               tipo="receita" forma="conta" descricao={`Resgate de ${m.nome}`}
               valorPadrao="" dataPadrao={hoje} contaPadrao={null} contas={contas}
-              dica="Resgatar não é receita: o dinheiro só volta da meta para a conta."
+              dica={ondeFica
+                ? `Resgatar não é receita: o dinheiro sai de ${ondeFica} e vai para a conta escolhida.`
+                : "Resgatar não é receita: o valor volta a ficar livre para gastar."}
               botao="Resgatar"
             />
           </Expansivel>

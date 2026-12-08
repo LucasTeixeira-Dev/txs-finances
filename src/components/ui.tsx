@@ -75,7 +75,7 @@ export function Caixa({ rotulo, id, ...props }: Omit<ComponentProps<"input">, "t
 /** Bloco que abre e fecha (Pagar, Editar…), sem JavaScript: usa <details>. */
 export function Expansivel({ rotulo, children, destaque = false }: { rotulo: string; children: ReactNode; destaque?: boolean }) {
   return (
-    <details className="group">
+    <details className="group open:basis-full">
       <summary
         className={`inline-flex cursor-pointer list-none items-center rounded-lg px-3 py-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden ${
           destaque

@@ -24,9 +24,9 @@ export function AcoesRegistro({ nome, ativo, gerenciar, edicao }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <details className="group">
-        <summary className="cursor-pointer text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <details className="group open:basis-full">
+        <summary className="cursor-pointer py-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
           <span className="group-open:hidden">Editar</span>
           <span className="hidden group-open:inline">Fechar edição</span>
         </summary>
@@ -49,7 +49,7 @@ export function AcoesRegistro({ nome, ativo, gerenciar, edicao }: Props) {
           </Botao>
         )}
       </form>
-      {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
+      {estado?.erro && <div className="basis-full"><Mensagem tipo="erro">{estado.erro}</Mensagem></div>}
     </div>
   );
 }

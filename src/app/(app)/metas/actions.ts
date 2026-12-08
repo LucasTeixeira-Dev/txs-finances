@@ -92,10 +92,15 @@ export async function movimentarMeta(
   if ((await contasLivres(casa.id, [d.conta_id])).has(d.conta_id)) return { erro: "Use uma conta do pote, não a conta livre.", valores };
 
   const supabase = await createClient();
+  const { data: m } = await supabase.from("metas").select("conta_id").eq("casa_id", casa.id).eq("id", metaId).maybeSingle();
+  if (!m) return { erro: "Meta não encontrada.", valores };
+  // O dinheiro da meta continua nas contas de vocês (C10/C19): guardar leva para a conta da meta e resgatar traz de
+  // volta. Meta sem conta, ou na mesma conta escolhida: origem = destino, o saldo não muda e o valor só fica marcado.
+  const contaDaMeta = (m.conta_id as string | null) ?? d.conta_id;
   const { error } = await supabase.from("lancamentos").insert({
     casa_id: casa.id, tipo, descricao: d.descricao, valor: d.valor, data: d.data, meta_id: metaId,
-    conta_origem_id: tipo === "aporte_meta" ? d.conta_id : null,
-    conta_destino_id: tipo === "resgate_meta" ? d.conta_id : null,
+    conta_origem_id: tipo === "aporte_meta" ? d.conta_id : contaDaMeta,
+    conta_destino_id: tipo === "aporte_meta" ? contaDaMeta : d.conta_id,
   });
   if (error) return { erro: mensagemErro(error, ""), valores };
   atualizarTelas();

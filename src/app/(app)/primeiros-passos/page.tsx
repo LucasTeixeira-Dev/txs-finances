@@ -127,11 +127,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const membros = await getMembros(casa.id);
       return (
         <Passo
-          texto={<>
-            Se mais alguém usa esta carteira (ex.: quem divide as contas com você), adicione aqui. A pessoa precisa
-            {" "}<strong>criar a conta no app antes</strong>; depois é só informar o e-mail dela e escolher a cor, que mostra
-            quem usou cada compra do cartão. Usa sozinho? Pule este passo.
-          </>}
+          texto={<Explica oQue="Quem divide as contas com você. A pessoa precisa criar a conta no app antes; depois é só informar o e-mail dela e escolher a cor." serve="Os dois veem e lançam no mesmo pote, e a cor mostra quem usou cada compra do cartão." aparece="Configurações › Membros. Usa sozinho? Pule este passo." />}
           itens={membros.map((m) => ({ nome: m.nome, cor: m.cor }))}
           href="/configuracoes"
         >
@@ -149,11 +145,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const [contas, membros] = await Promise.all([getContas(casa.id), getMembros(casa.id)]);
       return (
         <Passo
-          texto={<>
-            Onde o dinheiro fica: conta corrente, poupança, carteira (dinheiro vivo) e investimentos, cada uma com o
-            {" "}<strong>saldo de hoje</strong>. A conta <strong>livre</strong> é o dinheiro pessoal de cada um: o app não
-            controla o que se gasta dentro dela.
-          </>}
+          texto={<Explica oQue="Onde o dinheiro fica: conta corrente, poupança, carteira (dinheiro vivo) e investimentos, cada uma com o saldo de hoje." serve="Calcular o saldo de cada conta e o Disponível para gastar. A conta livre é o dinheiro pessoal de cada um: o app não acompanha o que se gasta dentro dela." aparece="Início, Lançamentos e Configurações › Contas, separadas por pessoa." />}
           itens={contas.filter((c) => c.ativa).map((c) => ({ nome: c.rotulo }))}
           href="/configuracoes/contas"
         >
@@ -167,10 +159,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const [cartoes, contas, membros] = await Promise.all([getCartoes(casa.id), getContas(casa.id), getMembros(casa.id)]);
       return (
         <Passo
-          texto={<>
-            Cartões de crédito com limite, <strong>dia de fechamento</strong> e <strong>dia de vencimento</strong>. Esses dias
-            decidem em qual fatura cada compra cai. Não usa cartão? Pule.
-          </>}
+          texto={<Explica oQue="Cartões de crédito com limite, dia de fechamento e dia de vencimento (confira no app do banco)." serve="Esses dias decidem em qual fatura cada compra cai, e o limite mostra quanto ainda dá para usar." aparece="Cartões e Início. Não usa cartão? Pule." />}
           itens={cartoes.filter((k) => k.ativo).map((k) => ({ nome: k.rotulo }))}
           href="/configuracoes/cartoes"
         >
@@ -185,10 +174,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const principais = categorias.filter((c) => !c.pai_id && c.ativa);
       return (
         <Passo
-          texto={<>
-            Organizam os gastos e as receitas (ex.: Mercado, Moradia, Pets, Salário). Dá para criar subcategorias dentro de
-            uma principal (ex.: Pets → Ração). Comece pelas principais; o resto pode vir com o uso.
-          </>}
+          texto={<Explica oQue="Como vocês agrupam os gastos e as receitas (ex.: Mercado, Moradia, Pets, Salário). Dá para criar subcategorias (Pets › Ração)." serve="Planejar quanto gastar em cada uma e ver para onde o dinheiro foi. Marque como essencial o que não dá para cortar." aparece="Planejamento e gráficos do Início. Comece pelas principais; o resto vem com o uso." />}
           itens={principais.map((c) => {
             const subs = categorias.filter((s) => s.pai_id === c.id && s.ativa).map((s) => s.nome);
             return { nome: `${c.nome} (${c.tipo})${subs.length ? ` › ${subs.join(", ")}` : ""}` };
@@ -213,11 +199,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       if (tipo === "receita") {
         return (
           <Passo
-            texto={<>
-              O que vocês esperam receber: o salário (<strong>fixa</strong>, mesmo valor todo mês), uma comissão
-              (<strong>variável</strong>, o valor muda) ou um freela combinado (<strong>avulsa</strong>, uma vez só). Aparece em
-              Contas do mês › A receber, e o botão <strong>Receber</strong> confirma o valor que entrou.
-            </>}
+            texto={<Explica oQue="O que vocês esperam receber: o salário (fixa), uma comissão (variável) ou um freela combinado (avulsa)." serve="Montar a renda planejada do mês e lembrar do que ainda não entrou." aparece="Contas do mês › A receber, com o botão Receber." />}
             itens={itens}
             href="/contas"
           >
@@ -230,12 +212,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       }
       return (
         <Passo
-          texto={<>
-            O que vocês têm a pagar. <strong>Fixa</strong>: o valor não muda (aluguel, internet, assinaturas).
-            {" "}<strong>Variável</strong>: se repete, mas o valor muda (luz, água, gás) e você digita ao pagar.
-            {" "}<strong>Avulsa</strong>: uma vez só (IPVA, IPTU em cota única). Elas aparecem em Contas do mês › A pagar com o
-            vencimento, e o botão Pagar registra o pagamento.
-          </>}
+          texto={<Explica oQue="O que vocês têm a pagar: aluguel e assinaturas (fixa), luz e água (variável) ou IPVA (avulsa). Assinatura no cartão? Escolha a forma Cartão de crédito." serve="Avisos de vencimento e o planejado de cada categoria no mês." aparece="Contas do mês › A pagar, com o botão Pagar." />}
           itens={itens}
           href="/contas/pagar"
         >
@@ -252,10 +229,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const dividas = await getDividas(casa.id);
       return (
         <Passo
-          texto={<>
-            Empréstimos, financiamentos, acordos e impostos atrasados, com o valor original e o que já foi pago antes do
-            app. O app mostra quanto falta e quando termina. Sem dívidas? Ótimo, pule.
-          </>}
+          texto={<Explica oQue="Empréstimos, financiamentos, acordos e impostos atrasados, com o valor original e o que já foi pago antes do app." serve="Mostrar quanto falta, o % quitado e em quantos meses a dívida termina." aparece="Dívidas e Início. Sem dívidas? Ótimo, pule." />}
           itens={dividas.map((d) => ({ nome: d.credor }))}
           href="/dividas"
         >
@@ -269,10 +243,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const [metas, contas] = await Promise.all([getMetas(casa.id), getContas(casa.id)]);
       return (
         <Passo
-          texto={<>
-            Objetivos com valor e data (viagem, carro, reforma). Comece pela <strong>reserva de emergência</strong>: o app
-            mostra quanto guardar por mês para chegar lá na data e quantos meses de gastos essenciais ela já cobre.
-          </>}
+          texto={<Explica oQue="Dinheiro separado para um objetivo: viagem, carro, reforma. Comece pela reserva de emergência." serve="Mostrar quanto guardar por mês para chegar na data e quantos meses de gastos essenciais a reserva cobre." aparece="Metas e Início." />}
           itens={metas.map((m) => ({ nome: m.nome }))}
           href="/metas"
         >
@@ -290,7 +261,7 @@ function Passo({ texto, itens, href, children }: {
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-700 dark:text-zinc-300">{texto}</p>
+      <div className="text-sm text-zinc-700 dark:text-zinc-300">{texto}</div>
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">Já cadastrado ({itens.length})</h3>
         {itens.length === 0 ? (
@@ -311,5 +282,16 @@ function Passo({ texto, itens, href, children }: {
         {children}
       </div>
     </div>
+  );
+}
+
+/** O que é · para que serve · onde aparece depois: o mesmo formato em todos os passos. */
+function Explica({ oQue, serve, aparece }: { oQue: string; serve: string; aparece: string }) {
+  return (
+    <dl className="grid gap-2 sm:grid-cols-[auto_1fr] sm:gap-x-3">
+      <dt className="font-semibold text-zinc-900 dark:text-zinc-100">O que é</dt><dd>{oQue}</dd>
+      <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Para que serve</dt><dd>{serve}</dd>
+      <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Onde aparece</dt><dd>{aparece}</dd>
+    </dl>
   );
 }

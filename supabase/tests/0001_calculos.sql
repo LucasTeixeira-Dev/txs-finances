@@ -706,3 +706,32 @@ select ok('exportação mostra o rótulo do cartão e da conta', (select count(*
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
 select ok('intruso: rótulo vazio (RLS)', fn_rotulo_conta(:'bb_leo') is null and fn_rotulo_cartao(:'k_pj') is null, true);
 reset role;
+
+\echo '=== Guardar numa meta: o dinheiro continua nas contas (o disponível desconta uma vez só)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+insert into contas (casa_id, nome, tipo, data_saldo_inicial) values (:'casa2', 'Poupança PJ', 'poupanca', '2026-12-01') returning id as pp2 \gset
+insert into metas (casa_id, nome, conta_id) values (:'casa2', 'Caixa da empresa', :'cj2') returning id as mt_mesma \gset
+insert into metas (casa_id, nome, conta_id) values (:'casa2', 'Reserva PJ', :'pp2') returning id as mt_outra \gset
+select disponivel_para_gastar as disp0, patrimonio_liquido as pat0 from fn_posicao(:'casa2') \gset
+select saldo as cj0 from vw_saldo_contas where id = :'cj2' \gset
+-- Meta guardada na mesma conta de onde sai: origem = destino (o app faz assim)
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id, meta_id)
+values (:'casa2', 'aporte_meta', 'Guardar no caixa', 500, '2026-12-15', :'cj2', :'cj2', :'mt_mesma');
+select ok('meta na mesma conta: o saldo da conta não muda', (select saldo from vw_saldo_contas where id = :'cj2'), :'cj0'::numeric);
+select ok('... o disponível cai 500 uma vez só', (select disponivel_para_gastar from fn_posicao(:'casa2')), :'disp0'::numeric - 500);
+select ok('... e o patrimônio não muda', (select patrimonio_liquido from fn_posicao(:'casa2')), :'pat0'::numeric);
+-- Meta guardada em outra conta: sai da PJ e entra na poupança
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id, meta_id)
+values (:'casa2', 'aporte_meta', 'Guardar na reserva', 300, '2026-12-15', :'cj2', :'pp2', :'mt_outra');
+select ok('meta em outra conta: sai 300 da PJ e entra 300 na poupança', (select saldo from vw_saldo_contas where id = :'cj2')
+  || '/' || (select saldo from vw_saldo_contas where id = :'pp2'), (:'cj0'::numeric - 300) || '/300.00');
+select ok('... disponível cai 800 no total (500 + 300) e o patrimônio continua igual', (select (disponivel_para_gastar - :'disp0'::numeric)
+  || '/' || (patrimonio_liquido - :'pat0'::numeric) from fn_posicao(:'casa2')), '-800.00/0.00');
+-- Resgatar 100: volta da poupança para a PJ
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, conta_destino_id, meta_id)
+values (:'casa2', 'resgate_meta', 'Resgate da reserva', 100, '2026-12-15', :'pp2', :'cj2', :'mt_outra');
+select ok('resgatar devolve: poupança 200, meta 200, disponível volta 100', (select saldo from vw_saldo_contas where id = :'pp2')
+  || '/' || (select saldo from vw_saldo_metas where id = :'mt_outra')
+  || '/' || (select disponivel_para_gastar - :'disp0'::numeric from fn_posicao(:'casa2')), '200.00/200.00/-700.00');
+reset role;

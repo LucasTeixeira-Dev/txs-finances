@@ -246,7 +246,7 @@ function LinhaBloco({ nome, extra, situacao, percentual, valores, detalhe, plane
       </span>
       <Valores valores={valores} />
       {(detalhe || planejado) && (
-        <div className="flex flex-col items-start gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           {detalhe && <Expansivel rotulo="Ver itens">{detalhe}</Expansivel>}
           {planejado}
         </div>

@@ -91,7 +91,7 @@ function ItemDivida({ d, ctx }: { d: SaldoDivida; ctx: Ctx }) {
       {d.alerta_parcela_nao_cobre_juros && (
         <Mensagem tipo="erro">Atenção: a parcela não cobre os juros do mês. Assim a dívida nunca acaba. Aumente a parcela ou renegocie.</Mensagem>
       )}
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {!d.quitada && (
           <Expansivel rotulo="Pagar" destaque>
             <FormularioPagamento

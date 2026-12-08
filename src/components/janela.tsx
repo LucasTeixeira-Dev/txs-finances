@@ -23,8 +23,9 @@ type Props = {
   /** título dentro da janela (padrão: o rótulo) */
   titulo?: string;
   descricao?: ReactNode;
-  /** novo: botão verde "+ Rótulo", à direita (cadastros) · lista: botão cinza, à esquerda (ex.: "Ver compras") */
-  variante?: "novo" | "lista";
+  /** novo: botão verde "+ Rótulo", à direita (cadastros) · acao: botão verde, à esquerda (ex.: "Pagar fatura")
+   *  · lista: botão cinza, à esquerda (ex.: "Ver compras") */
+  variante?: "novo" | "acao" | "lista";
   children: ReactNode;
 };
 
@@ -68,7 +69,9 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = 
         </button>
       ) : (
         <button type="button" onClick={abrir} aria-haspopup="dialog"
-          className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">
+          className={`inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium ${variante === "acao"
+            ? "bg-emerald-700 text-white hover:bg-emerald-800"
+            : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"}`}>
           {rotulo}
         </button>
       )}

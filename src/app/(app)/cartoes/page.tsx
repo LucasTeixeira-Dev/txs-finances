@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BotaoExcluir, FormularioValor } from "@/components/formularios";
+import { BotaoExcluir } from "@/components/formularios";
 import { FormularioPagamento } from "@/components/recorrencias";
 import { Card, Carregando, Etiqueta, Expansivel, Linha, BlocoGrupo } from "@/components/ui";
 import { agruparPorTitular, opcoesCategoria, opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
@@ -11,7 +11,7 @@ import {
 } from "@/lib/dados";
 import { brl, competenciaDe, dataBR, dataSugerida, hojeISO, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
-import { excluirCompra, informarValorFatura, pagarFatura } from "./actions";
+import { excluirCompra, pagarFatura } from "./actions";
 import { FormularioCompra, type OpcoesCompra } from "./formulario";
 import { JanelaCadastro } from "@/components/janela";
 
@@ -106,7 +106,6 @@ type Ctx = {
 
 function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; fatura?: Fatura; parcelas: Parcela[]; ctx: Ctx }) {
   const falta = num(f?.falta_pagar) ?? 0;
-  const diferenca = num(f?.diferenca_nao_lancada);
   return (
     <Card titulo={`${k.nome}${k.ativo ? "" : " (inativo)"}`}>
       {k.limite !== null && (
@@ -125,28 +124,19 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
             <span className="text-zinc-500">fecha {dataBR(f.data_fechamento)} · vence {dataBR(f.data_vencimento)}</span>
           </div>
           <div>
-            <Linha rotulo="Previsto (compras lançadas)" valor={brl(f.previsto)} />
-            {f.valor_informado !== null && <Linha rotulo="Valor informado pelo banco" valor={brl(f.valor_informado)} />}
-            {diferenca !== null && diferenca !== 0 && (
-              <Linha rotulo={diferenca > 0 ? "Compras ainda não lançadas" : "Lançado a mais que o banco"} valor={brl(Math.abs(diferenca))} />
-            )}
+            <Linha rotulo="Total da fatura (compras lançadas)" valor={brl(f.previsto)} />
             <Linha rotulo="Pago" valor={brl(f.pago)} />
             {(num(f.pago_a_maior) ?? 0) > 0 && <Linha rotulo="Pago a maior" valor={brl(f.pago_a_maior)} />}
             <Linha rotulo="Falta pagar" valor={brl(f.falta_pagar)} destaque />
-            {f.valor_informado !== null && (
-              <p className="mt-2 text-xs text-zinc-500">
-                Valor informado pelo banco: o total que aparece no app do banco. Enquanto estiver preenchido, ele vale no lugar do previsto.
-              </p>
-            )}
             {(num(f.pago_a_maior) ?? 0) > 0 && (
               <p className="mt-2 text-xs text-zinc-500">
                 Pago a maior: vocês pagaram mais do que o valor da fatura. O banco costuma descontar a diferença na fatura seguinte.
               </p>
             )}
           </div>
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             {falta > 0 && (
-              <Expansivel rotulo="Pagar fatura" destaque>
+              <JanelaCadastro variante="acao" rotulo="Pagar fatura" titulo={`Pagar fatura ${k.rotulo} · ${nomeMes(f.competencia)}`}>
                 <FormularioPagamento
                   acao={pagarFatura.bind(null, f.id, `Fatura ${k.rotulo} ${nomeMes(f.competencia)}`)}
                   tipo="despesa"
@@ -158,36 +148,30 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
                   contas={ctx.contasPote}
                   dica="Pagar a fatura não é despesa: as compras já contaram como consumo. É só dinheiro saindo da conta."
                 />
-              </Expansivel>
+              </JanelaCadastro>
             )}
-            <Expansivel rotulo="Informar valor do banco">
-              <FormularioValor
-                acao={informarValorFatura.bind(null, f.id)}
-                rotulo="Valor que aparece no app do banco (R$)"
-                valorAtual={valorParaCampo(f.valor_informado)}
-                dica="Opcional. Quando preenchido, vale no lugar do previsto. Deixe vazio para usar o previsto."
-              />
-            </Expansivel>
+            <ComprasDaFatura cartao={k} fatura={f} parcelas={parcelas} ctx={ctx} />
           </div>
         </div>
       )}
-
-      {/* As compras ficam num pop-up: o card mostra só o resumo da fatura */}
-      {parcelas.length > 0 && (
-        <div className="mt-3">
-          <JanelaCadastro
-            variante="lista"
-            rotulo={`Ver compras (${parcelas.length})`}
-            titulo={`${k.nome} · compras da fatura de ${nomeMes(ctx.competencia)}`}
-            descricao={<>Previsto: <strong className="tabular-nums">{brl(f?.previsto)}</strong> em {parcelas.length} {parcelas.length === 1 ? "compra" : "compras"}.</>}
-          >
-            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-              {parcelas.map((p) => <ItemParcela key={p.id} p={p} ctx={ctx} />)}
-            </ul>
-          </JanelaCadastro>
-        </div>
-      )}
     </Card>
+  );
+}
+
+/** As compras ficam num pop-up: o card mostra só o resumo da fatura. */
+function ComprasDaFatura({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; fatura?: Fatura; parcelas: Parcela[]; ctx: Ctx }) {
+  if (parcelas.length === 0) return null;
+  return (
+    <JanelaCadastro
+      variante="lista"
+      rotulo={`Ver compras (${parcelas.length})`}
+      titulo={`${k.nome} · compras da fatura de ${nomeMes(ctx.competencia)}`}
+      descricao={<>Total: <strong className="tabular-nums">{brl(f?.previsto)}</strong> em {parcelas.length} {parcelas.length === 1 ? "compra" : "compras"}.</>}
+    >
+      <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {parcelas.map((p) => <ItemParcela key={p.id} p={p} ctx={ctx} />)}
+      </ul>
+    </JanelaCadastro>
   );
 }
 
@@ -218,7 +202,7 @@ function ItemParcela({ p, ctx }: { p: Parcela; ctx: Ctx }) {
         </span>
       </div>
       {compra && (
-        <div className="flex flex-col items-start gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <Expansivel rotulo="Editar compra">
             <FormularioCompra compra={compra} opcoes={ctx.opcoes} usuarioId={ctx.usuarioId} hoje={ctx.hoje} />
           </Expansivel>

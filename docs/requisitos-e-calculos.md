@@ -1,7 +1,7 @@
 # TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.9)
 
 > Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 09/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (264 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (270 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -12,7 +12,7 @@
 - v0.6 (revisão de usabilidade): menu com 7 itens. **Início** (ex-Painel, enxuto, com "Ver detalhes do mês"); **Contas do mês** › A receber | A pagar; **Planejamento** › Plano do mês (Orçamento + Gastos mensais numa tela só) | Caixinhas (ex-Previstos); **Dívidas e metas** com sub-abas; **Exportar** dentro de Configurações; Como usar vira "Ajuda". O mês escolhido continua ao trocar de aba. Os endereços antigos redirecionam. Nenhuma regra de cálculo mudou.
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
 - v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`). Contas e cartões aparecem separados por titular. Menu com 8 itens: **Dívidas** e **Metas** viram itens próprios (e dois cards no Início). Na aba Cartões, as compras da fatura ficam no pop-up **Ver compras**.
-- v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`).
+- v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`). **Guardar numa meta** leva o dinheiro para a conta da meta (ou só o marca, se a meta fica na mesma conta ou não tem conta): o dinheiro continua nas contas e sai do disponível uma vez só (C10/C19). Botões lado a lado, Pagar fatura num pop-up e sem "Informar valor do banco". Ajuda e Primeiros passos reescritos.
 
 ---
 
@@ -83,7 +83,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF13** A lista mostra a parcela como "x/N" na **cor de quem usou**.
 - **RF14** Estorno ou crédito: compra com valor negativo.
 - **RF14a** Compra cadastrada no meio (ex.: 10× com 3 já pagas antes do app): informar as parcelas já pagas; só as restantes são criadas, cada uma na fatura certa (1ª fatura + número − 1).
-- **RF15** Faturas com previsto, valor informado pelo banco (opcional), pago, falta pagar, situação e diferença entre o informado e o lançado.
+- **RF15** Faturas com o total das compras lançadas, pago, falta pagar e situação. Com tudo lançado, o total é igual ao do banco. (O "valor informado pelo banco" saiu da tela na v0.9; a coluna continua no banco, sempre vazia.)
 
 ### Contas do mês (A receber + A pagar)
 - **RF16** Um cadastro só para pagar e receber: descrição, **tipo** (fixa, variável ou avulsa), categoria, valor (fixa e avulsa), dia de vencimento (fixa e variável) ou **data** (avulsa), forma (conta ou cartão; cartão só a pagar), conta ou cartão, quem usa (só no cartão) e mês de início.

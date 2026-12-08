@@ -141,7 +141,7 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
           {brl(l.valor)}
         </span>
       </div>
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {EDITAVEIS.has(l.tipo) && !cancelado && (
           <Expansivel rotulo="Editar">
             <FormularioLancamento lancamento={l} opcoes={opcoes} hoje={hoje} />

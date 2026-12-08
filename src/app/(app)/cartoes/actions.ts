@@ -113,19 +113,3 @@ export async function pagarFatura(faturaId: string, descricaoPadrao: string, _es
   atualizarTelas();
   return { ok: "Pagamento da fatura registrado!" };
 }
-
-/** Valor que o banco mostra na fatura (opcional). Quando preenchido, prevalece sobre o previsto (C07). */
-export async function informarValorFatura(faturaId: string, _estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
-  const casa = await getCasa(); // revalida a sessão aqui dentro
-  const valores = valoresDe(formData);
-  if (!z.uuid().safeParse(faturaId).success) return { erro: "Fatura inválida.", valores };
-  const textoValor = texto(formData, "valor");
-  const valor = textoValor === "" ? null : lerValorBR(textoValor);
-  if (textoValor !== "" && (valor === null || valor < 0)) return { erro: "Valor inválido. Use o formato 1.234,56.", valores };
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("faturas").update({ valor_informado: valor }).eq("casa_id", casa.id).eq("id", faturaId);
-  if (error) return { erro: mensagemErro(error, ""), valores };
-  atualizarTelas();
-  return { ok: valor === null ? "Voltou a usar o previsto." : "Valor do banco salvo!" };
-}

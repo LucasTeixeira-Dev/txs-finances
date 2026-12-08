@@ -77,7 +77,7 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
         </span>
       </div>
 
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         {!feita && (
           <Expansivel rotulo={receita ? "Receber" : "Pagar"} destaque>
             <FormularioPagamento
