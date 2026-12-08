@@ -15,9 +15,12 @@ export const metadata: Metadata = { title: "Metas" };
 
 export default function PaginaMetas() {
   return (
-    <Suspense fallback={<Carregando />}>
-      <Conteudo />
-    </Suspense>
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <h1 className="text-2xl font-bold">Metas e reservas</h1>
+      <Suspense fallback={<Carregando />}>
+        <Conteudo />
+      </Suspense>
+    </div>
   );
 }
 

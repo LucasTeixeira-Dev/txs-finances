@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ABAS, comMes, telaComMes } from "@/app/(app)/menu";
 
 describe("menu", () => {
-  it("tem os 7 itens na ordem combinada", () => {
+  it("tem os 8 itens na ordem combinada", () => {
     expect(ABAS.map((a) => a.rotulo)).toEqual([
-      "Início", "Lançamentos", "Contas do mês", "Cartões", "Planejamento", "Dívidas e metas", "Configurações",
+      "Início", "Lançamentos", "Contas do mês", "Cartões", "Planejamento", "Dívidas", "Metas", "Configurações",
     ]);
   });
 

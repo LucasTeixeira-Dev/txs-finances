@@ -15,9 +15,12 @@ export const metadata: Metadata = { title: "Dívidas" };
 
 export default function PaginaDividas() {
   return (
-    <Suspense fallback={<Carregando />}>
-      <Conteudo />
-    </Suspense>
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+      <h1 className="text-2xl font-bold">Dívidas</h1>
+      <Suspense fallback={<Carregando />}>
+        <Conteudo />
+      </Suspense>
+    </div>
   );
 }
 

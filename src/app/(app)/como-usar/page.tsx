@@ -99,10 +99,13 @@ export default function PaginaComoUsar() {
             <strong> acumula</strong> para o mês seguinte. Se estourar, o excesso sai da sobra do mês e a caixinha recomeça do
             zero. Ficam em <strong>Planejamento › Caixinhas</strong>, e o que ainda está reservado já aparece como &ldquo;ainda falta sair&rdquo; no Início.
           </Passo>
-          <Passo titulo="Dívidas e metas" href="/dividas">
-            Cadastre as <Link href="/dividas" className={LINK}>dívidas</Link> com saldo, juros e parcela combinada, e as
-            <Link href="/metas" className={LINK}> metas</Link> com valor-alvo e data. Marque uma meta como
-            <strong> reserva de emergência</strong>.
+          <Passo titulo="Dívidas" href="/dividas">
+            Em <Link href="/dividas" className={LINK}>Dívidas</Link>, cadastre o que vocês devem com saldo, juros e parcela
+            combinada.
+          </Passo>
+          <Passo titulo="Metas" href="/metas">
+            Em <Link href="/metas" className={LINK}>Metas</Link>, cadastre o que vocês querem juntar, com valor-alvo e data.
+            Marque uma meta como <strong>reserva de emergência</strong>.
           </Passo>
         </Passos>
         <Dica>

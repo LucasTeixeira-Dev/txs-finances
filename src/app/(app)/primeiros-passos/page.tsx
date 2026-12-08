@@ -17,8 +17,8 @@ import { FormularioCartao } from "../configuracoes/cartoes/formulario";
 import { FormularioCategoria } from "../configuracoes/categorias/formulario";
 import { FormularioConta } from "../configuracoes/contas/formulario";
 import { FormularioMembro } from "../configuracoes/formulario-membro";
-import { FormularioDivida } from "../(dividas-e-metas)/dividas/formulario";
-import { FormularioMeta } from "../(dividas-e-metas)/metas/formulario";
+import { FormularioDivida } from "../dividas/formulario";
+import { FormularioMeta } from "../metas/formulario";
 import { ocultarPrimeirosPassos } from "./actions";
 
 export const metadata: Metadata = { title: "Primeiros passos" };

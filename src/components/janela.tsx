@@ -23,14 +23,16 @@ type Props = {
   /** título dentro da janela (padrão: o rótulo) */
   titulo?: string;
   descricao?: ReactNode;
+  /** novo: botão verde "+ Rótulo", à direita (cadastros) · lista: botão cinza, à esquerda (ex.: "Ver compras") */
+  variante?: "novo" | "lista";
   children: ReactNode;
 };
 
 /**
- * Botão "+ Novo…" que abre o cadastro numa janela por cima da tela.
+ * Botão que abre o conteúdo numa janela por cima da tela: "+ Novo…" para cadastros ou um botão cinza para listas.
  * Fecha no X, no Esc, clicando fora ou quando o formulário salva; a cada abertura o formulário começa limpo.
  */
-export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, children }: Props) {
+export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = "novo", children }: Props) {
   const janela = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
   const [aberta, setAberta] = useState(false);
@@ -58,11 +60,18 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, children }:
   }, [aviso]);
 
   return (
-    <div className="flex flex-col items-end gap-2">
-      <button type="button" onClick={abrir}
-        className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800">
-        <span aria-hidden className="text-lg leading-none">+</span> {rotulo}
-      </button>
+    <div className={`flex flex-col gap-2 ${variante === "novo" ? "items-end" : "items-start"}`}>
+      {variante === "novo" ? (
+        <button type="button" onClick={abrir}
+          className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800">
+          <span aria-hidden className="text-lg leading-none">+</span> {rotulo}
+        </button>
+      ) : (
+        <button type="button" onClick={abrir} aria-haspopup="dialog"
+          className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">
+          {rotulo}
+        </button>
+      )}
       <p role="status" className={aviso ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" : "sr-only"}>
         {aviso ?? ""}
       </p>

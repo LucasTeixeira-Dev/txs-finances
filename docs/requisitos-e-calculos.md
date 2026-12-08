@@ -11,7 +11,7 @@
 - v0.5: renda **fixa / variável / avulsa**; aba **Contas** com Contas fixas e **Contas mensais** (variáveis, lembrete sem valor); planejado da renda = fixa + o que já foi lançado; atualização automática.
 - v0.6 (revisão de usabilidade): menu com 7 itens. **Início** (ex-Painel, enxuto, com "Ver detalhes do mês"); **Contas do mês** › A receber | A pagar; **Planejamento** › Plano do mês (Orçamento + Gastos mensais numa tela só) | Caixinhas (ex-Previstos); **Dívidas e metas** com sub-abas; **Exportar** dentro de Configurações; Como usar vira "Ajuda". O mês escolhido continua ao trocar de aba. Os endereços antigos redirecionam. Nenhuma regra de cálculo mudou.
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
-- v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`).
+- v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`). Contas e cartões aparecem separados por titular. Menu com 8 itens: **Dívidas** e **Metas** viram itens próprios (e dois cards no Início). Na aba Cartões, as compras da fatura ficam no pop-up **Ver compras**.
 
 ---
 
@@ -414,14 +414,15 @@ Exemplo, Pets 500/mês: nov gasta 120 → acumula 380; dez disponível 880, gast
 
 ## 7. Telas do MVP
 1. Login / cadastro e onboarding
-2. **Início** (avisos, disponível para gastar, sobra, ainda falta sair, renda × saídas, despesas por categoria, cartões com fatura, limite e uso por pessoa C12b, dívidas e metas; recolhido em "Ver detalhes do mês": resumo C17, entradas, indicadores C18, posição C19 e caixinhas)
+2. **Início** (avisos, disponível para gastar, sobra, ainda falta sair, renda × saídas, despesas por categoria, cartões com fatura, limite e uso por pessoa C12b, dívidas, metas e reservas; recolhido em "Ver detalhes do mês": resumo C17, entradas, indicadores C18, posição C19 e caixinhas)
 3. **Lançamentos** (lista + lançamento rápido)
 4. **Contas do mês** › A receber | A pagar (fixas, variáveis e avulsas; cadastro + visão do mês com os botões Receber e Pagar)
-5. **Cartões** (faturas por mês; compras com "x/N" na cor de quem usou; limite)
+5. **Cartões** (faturas por mês, separadas por titular; limite; as compras com "x/N" na cor de quem usou ficam no pop-up "Ver compras")
 6. **Planejamento** › Plano do mês (planejado × realizado de todos os blocos, C16, com o detalhe por categoria da C22) | Caixinhas (C23)
-7. **Dívidas e metas** › Dívidas | Metas e reservas
-8. **Configurações** › Membros | Contas bancárias | Cartões | Categorias | Histórico | Exportar (período + xlsx/pdf + filtros)
-9. **Ajuda** (Como usar), no bloco da conta; o sino dos avisos fica no topo do menu
+7. **Dívidas**
+8. **Metas** (metas e reservas)
+9. **Configurações** › Membros | Contas bancárias | Cartões | Categorias | Histórico | Exportar (período + xlsx/pdf + filtros)
+10. **Ajuda** (Como usar), no bloco da conta; o sino dos avisos fica no topo do menu
 
 ## 8. Arquitetura
 

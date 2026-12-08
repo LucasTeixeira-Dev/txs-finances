@@ -172,10 +172,20 @@ function CartaoDoMes({ cartao: k, fatura: f, parcelas, ctx }: { cartao: Cartao; 
         </div>
       )}
 
+      {/* As compras ficam num pop-up: o card mostra só o resumo da fatura */}
       {parcelas.length > 0 && (
-        <ul className="mt-4 divide-y divide-zinc-200 border-t border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-          {parcelas.map((p) => <ItemParcela key={p.id} p={p} ctx={ctx} />)}
-        </ul>
+        <div className="mt-3">
+          <JanelaCadastro
+            variante="lista"
+            rotulo={`Ver compras (${parcelas.length})`}
+            titulo={`${k.nome} · compras da fatura de ${nomeMes(ctx.competencia)}`}
+            descricao={<>Previsto: <strong className="tabular-nums">{brl(f?.previsto)}</strong> em {parcelas.length} {parcelas.length === 1 ? "compra" : "compras"}.</>}
+          >
+            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              {parcelas.map((p) => <ItemParcela key={p.id} p={p} ctx={ctx} />)}
+            </ul>
+          </JanelaCadastro>
+        </div>
       )}
     </Card>
   );

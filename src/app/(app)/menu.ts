@@ -1,7 +1,7 @@
 /**
- * Abas da plataforma, na ordem do menu. Cada uma pode ter sub-abas (Contas do mês, Planejamento, Dívidas e metas,
- * Configurações). Exportar fica em Configurações; Como usar é o link "Ajuda" no bloco da conta.
- * `tambem`: outros caminhos em que a aba aparece ativa (Dívidas e metas tem /dividas e /metas).
+ * Abas da plataforma, na ordem do menu. Cada uma pode ter sub-abas (Contas do mês, Planejamento, Configurações).
+ * Exportar fica em Configurações; Como usar é o link "Ajuda" no bloco da conta.
+ * `tambem`: outros caminhos em que a aba aparece ativa.
  */
 export const ABAS: readonly { href: string; rotulo: string; tambem?: readonly string[] }[] = [
   { href: "/painel", rotulo: "Início" },
@@ -9,7 +9,8 @@ export const ABAS: readonly { href: string; rotulo: string; tambem?: readonly st
   { href: "/contas", rotulo: "Contas do mês" },
   { href: "/cartoes", rotulo: "Cartões" },
   { href: "/planejamento", rotulo: "Planejamento" },
-  { href: "/dividas", rotulo: "Dívidas e metas", tambem: ["/metas"] },
+  { href: "/dividas", rotulo: "Dívidas" },
+  { href: "/metas", rotulo: "Metas" },
   { href: "/configuracoes", rotulo: "Configurações" },
 ];
 

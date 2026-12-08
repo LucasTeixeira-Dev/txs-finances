@@ -170,18 +170,26 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
           <Rodape href={`/cartoes?mes=${mes}`}>Ver cartões</Rodape>
         </Card>
 
-        <Card titulo="Dívidas e metas">
-          {dividasAbertas.length === 0 && metas.length === 0 ? <Vazio>Nenhuma dívida em aberto nem meta cadastrada.</Vazio> : (
+        <Card titulo="Dívidas">
+          {dividasAbertas.length === 0 ? <Vazio>Nenhuma dívida em aberto.</Vazio> : (
             <ul className="flex flex-col gap-2 text-sm">
               {dividasAbertas.map((d) => (
                 <li key={d.id} className="flex items-start justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-2">
-                    {d.credor} <Etiqueta>Dívida · {pct(d.pct_quitado)} quitado</Etiqueta>
+                    {d.credor} <Etiqueta>{pct(d.pct_quitado)} quitado</Etiqueta>
                     {d.alerta_parcela_nao_cobre_juros && <Etiqueta>Parcela não cobre os juros</Etiqueta>}
                   </span>
                   <span className="shrink-0 tabular-nums">saldo {brl(d.saldo)}</span>
                 </li>
               ))}
+            </ul>
+          )}
+          <Rodape href="/dividas">Ver dívidas</Rodape>
+        </Card>
+
+        <Card titulo="Metas e reservas">
+          {metas.length === 0 ? <Vazio>Nenhuma meta cadastrada.</Vazio> : (
+            <ul className="flex flex-col gap-2 text-sm">
               {metas.map((m) => (
                 <li key={m.id} className="flex items-start justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-2">
@@ -192,6 +200,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
               ))}
             </ul>
           )}
+          <Rodape href="/metas">Ver metas</Rodape>
         </Card>
       </div>
 
