@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ESTILO_BOTAO } from "@/components/estilo-botao";
 
 /** Dentro de uma janela de cadastro ou de um Expansivel, avisa que o formulário salvou (fecha). Fora deles, não faz nada. */
 const SucessoNaJanela = createContext<((texto: string) => void) | null>(null);
@@ -52,11 +53,7 @@ export function Expansivel({ rotulo, children, destaque = false }: { rotulo: str
       <details ref={painel} className="group open:basis-full"
         onToggle={(e) => { if (e.currentTarget.open) setAviso(null); }}>
         <summary
-          className={`inline-flex cursor-pointer list-none items-center rounded-lg px-3 py-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden ${
-            destaque
-              ? "bg-emerald-700 text-white hover:bg-emerald-800"
-              : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"
-          }`}
+          className={`${ESTILO_BOTAO[destaque ? "primario" : "secundario"]} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
         >
           {rotulo}
         </summary>
@@ -109,15 +106,12 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = 
   return (
     <div className={`flex flex-col gap-2 ${variante === "novo" ? "items-end" : "items-start"}`}>
       {variante === "novo" ? (
-        <button type="button" onClick={abrir}
-          className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800">
+        <button type="button" onClick={abrir} className={ESTILO_BOTAO.primario}>
           <span aria-hidden className="text-lg leading-none">+</span> {rotulo}
         </button>
       ) : (
         <button type="button" onClick={abrir} aria-haspopup="dialog"
-          className={`inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium ${variante === "acao"
-            ? "bg-emerald-700 text-white hover:bg-emerald-800"
-            : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"}`}>
+          className={ESTILO_BOTAO[variante === "acao" ? "primario" : "secundario"]}>
           {rotulo}
         </button>
       )}

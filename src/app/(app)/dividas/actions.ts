@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { contasLivres, mensagemErro, opcional, texto, valoresDe, type EstadoForm } from "@/lib/acoes";
+import { gravarComComprovante } from "@/lib/comprovantes";
 import { getCasa } from "@/lib/dados";
 import { lerValorBR } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -117,10 +118,12 @@ export async function pagarDivida(dividaId: string, descricaoPadrao: string, _es
   const competencia = opcional(formData, "competencia");
   if (competencia !== null && !/^\d{4}-\d{2}-01$/.test(competencia)) return { erro: "Mês inválido.", valores };
   const supabase = await createClient();
-  const { error } = await supabase.from("lancamentos").insert({
-    casa_id: casa.id, tipo: "pagamento_divida", descricao: d.descricao, valor: d.valor, data: d.data,
-    conta_origem_id: d.conta_id, divida_id: dividaId, ...(competencia ? { competencia } : {}),
-  });
+  const { error, erroArquivo } = await gravarComComprovante(supabase, casa.id, formData, (comprovante_path) =>
+    supabase.from("lancamentos").insert({
+      casa_id: casa.id, tipo: "pagamento_divida", descricao: d.descricao, valor: d.valor, data: d.data,
+      conta_origem_id: d.conta_id, divida_id: dividaId, ...(competencia ? { competencia } : {}), comprovante_path,
+    }));
+  if (erroArquivo) return { erro: erroArquivo, valores };
   if (error) return { erro: mensagemErro(error, ""), valores };
   atualizarTelas();
   return { ok: "Pagamento registrado!" };

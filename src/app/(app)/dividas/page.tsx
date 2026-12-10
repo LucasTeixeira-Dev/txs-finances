@@ -129,6 +129,7 @@ function ItemDivida({ d, ctx }: { d: SaldoDivida; ctx: Ctx }) {
               contaPadrao={null}
               contas={ctx.contas}
               rotuloValor={parcelada ? `Parcela ${(d.parcelas_pagas ?? 0) + 1} de ${d.num_parcelas} (R$)` : "Quanto pagou (R$)"}
+              comprovante
               dica="Pagar dívida não é despesa: abate o saldo da dívida. O dinheiro sai da conta escolhida."
             />
           </Expansivel>

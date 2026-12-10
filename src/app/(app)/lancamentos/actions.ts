@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { contasLivres, mensagemErro, opcional, texto, valoresDe, type EstadoForm } from "@/lib/acoes";
+import { apagarComprovantes, arquivoDoFormulario, gravarComComprovante } from "@/lib/comprovantes";
 import { getCasa } from "@/lib/dados";
 import { lerValorBR, mesDaData } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -87,7 +88,8 @@ export async function salvarLancamento(_estado: EstadoForm, formData: FormData):
     observacao: d.observacao,
   };
 
-  const { error } = d.id
+  // Na edição, o comprovante é trocado por "Comprovante" na lista (não por aqui)
+  const { error, erroArquivo }: { error: { code?: string; message?: string } | null; erroArquivo?: string } = d.id
     ? await supabase
         .from("lancamentos")
         .update({
@@ -98,12 +100,15 @@ export async function salvarLancamento(_estado: EstadoForm, formData: FormData):
         })
         .eq("casa_id", casa.id)
         .eq("id", d.id)
-    : await supabase.from("lancamentos").insert({
-        ...campos,
-        casa_id: casa.id,
-        tipo: d.tipo,
-        natureza_receita: d.tipo === "receita" ? d.natureza_receita : null,
-      });
+    : await gravarComComprovante(supabase, casa.id, formData, (comprovante_path) =>
+        supabase.from("lancamentos").insert({
+          ...campos,
+          casa_id: casa.id,
+          tipo: d.tipo,
+          natureza_receita: d.tipo === "receita" ? d.natureza_receita : null,
+          comprovante_path,
+        }));
+  if (erroArquivo) return { erro: erroArquivo, valores };
   if (error) return { erro: mensagemErro(error, "Esse lançamento já existe."), valores };
 
   revalidatePath("/", "layout");
@@ -114,39 +119,42 @@ export async function excluirLancamento(id: string): Promise<EstadoForm> {
   const casa = await getCasa(); // revalida a sessão aqui dentro
   if (!z.uuid().safeParse(id).success) return { erro: "Lançamento inválido." };
   const supabase = await createClient();
-  const { error } = await supabase.from("lancamentos").delete().eq("casa_id", casa.id).eq("id", id);
+  const { data, error } = await supabase.from("lancamentos").delete().eq("casa_id", casa.id).eq("id", id).select("comprovante_path");
   if (error) return { erro: mensagemErro(error, "") };
+  await apagarComprovantes(supabase, (data ?? []).map((l) => l.comprovante_path)); // o comprovante sai junto
   revalidatePath("/", "layout");
   return { ok: "Lançamento excluído." };
 }
 
-/**
- * RF11 · cancelar mantém o lançamento no histórico, mas fora de todos os números (o banco só soma efetivados).
- * Reativar devolve. Se a conta fixa já tiver outro pagamento no mês, o banco recusa (ux_lancamento_recorrencia_mes).
- */
-async function mudarStatus(id: string, status: "efetivado" | "cancelado"): Promise<EstadoForm> {
+// ---------------------------------------------------------------- comprovante (anexar, trocar, remover)
+
+/** Anexa ou troca o comprovante de um lançamento já registrado (ex.: confirmado com 1 clique). */
+export async function salvarComprovante(id: string, _estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
+  const casa = await getCasa(); // revalida a sessão aqui dentro
+  if (!z.uuid().safeParse(id).success) return { erro: "Lançamento inválido." };
+  if (!arquivoDoFormulario(formData)) return { erro: "Escolha a foto ou o PDF do comprovante." };
+  const supabase = await createClient();
+  const { data: atual } = await supabase.from("lancamentos").select("comprovante_path").eq("casa_id", casa.id).eq("id", id).maybeSingle();
+  if (!atual) return { erro: "Lançamento não encontrado." };
+
+  const { error, erroArquivo } = await gravarComComprovante(supabase, casa.id, formData, (comprovante_path) =>
+    supabase.from("lancamentos").update({ comprovante_path }).eq("casa_id", casa.id).eq("id", id));
+  if (erroArquivo) return { erro: erroArquivo };
+  if (error) return { erro: mensagemErro(error, "") };
+  await apagarComprovantes(supabase, [atual.comprovante_path]); // o anterior, se havia
+  revalidatePath("/", "layout");
+  return { ok: atual.comprovante_path ? "Comprovante trocado!" : "Comprovante anexado!" };
+}
+
+export async function removerComprovante(id: string): Promise<EstadoForm> {
   const casa = await getCasa(); // revalida a sessão aqui dentro
   if (!z.uuid().safeParse(id).success) return { erro: "Lançamento inválido." };
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("lancamentos")
-    .update({ status })
-    .eq("casa_id", casa.id)
-    .eq("id", id)
-    .neq("status", status)
-    .select("id");
-  if (error) {
-    return { erro: mensagemErro(error, "Essa conta já tem outro pagamento neste mês. Cancele ou exclua o outro antes de reativar este.") };
-  }
-  if (!data?.length) return { erro: status === "cancelado" ? "Esse lançamento já estava cancelado." : "Esse lançamento já estava ativo." };
+  const { data: atual } = await supabase.from("lancamentos").select("comprovante_path").eq("casa_id", casa.id).eq("id", id).maybeSingle();
+  if (!atual?.comprovante_path) return { erro: "Esse lançamento não tem comprovante." };
+  const { error } = await supabase.from("lancamentos").update({ comprovante_path: null }).eq("casa_id", casa.id).eq("id", id);
+  if (error) return { erro: mensagemErro(error, "") };
+  await apagarComprovantes(supabase, [atual.comprovante_path]);
   revalidatePath("/", "layout");
-  return { ok: status === "cancelado" ? "Lançamento cancelado." : "Lançamento reativado." };
-}
-
-export async function cancelarLancamento(id: string): Promise<EstadoForm> {
-  return mudarStatus(id, "cancelado");
-}
-
-export async function reativarLancamento(id: string): Promise<EstadoForm> {
-  return mudarStatus(id, "efetivado");
+  return { ok: "Comprovante removido." };
 }

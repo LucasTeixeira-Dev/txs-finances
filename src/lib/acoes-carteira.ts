@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CORES_PESSOA } from "@/components/ui";
 import { mensagemErro, type EstadoForm } from "@/lib/acoes";
 import { COOKIE_CARTEIRA } from "@/lib/carteira";
+import { apagarComprovantes, arquivosDaCasa } from "@/lib/comprovantes";
 import { caminhoFotoValido } from "@/lib/imagem";
 import { validarSenha } from "@/lib/senha";
 import { getCarteiras, getCasa, getPerfil, getUsuario } from "@/lib/dados";
@@ -85,6 +86,9 @@ export async function excluirCarteira(_estado: EstadoForm, formData: FormData): 
   }
 
   const supabase = await createClient();
+  // Os comprovantes saem antes: depois da exclusão ninguém mais é membro e o Storage não deixaria apagar
+  const arquivos = await arquivosDaCasa(supabase, casa.id);
+  await apagarComprovantes(supabase, arquivos);
   const { error } = await supabase.rpc("fn_excluir_casa", { p_casa: casa.id, p_nome: digitado });
   if (error) return { erro: mensagemErro(error, "Não foi possível excluir a carteira."), valores: { nome: digitado } };
 

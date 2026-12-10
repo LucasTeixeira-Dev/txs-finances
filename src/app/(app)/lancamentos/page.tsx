@@ -8,7 +8,8 @@ import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEIT
 import { getCasa, getCategorias, getContas, getLancamentos, getSaldoDividas, type Lancamento } from "@/lib/dados";
 import { brl, competenciaDe, dataBR, hojeISO, mesParam, num } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
-import { cancelarLancamento, excluirLancamento, reativarLancamento } from "./actions";
+import { FormularioComprovante } from "@/components/comprovante";
+import { excluirLancamento, removerComprovante, salvarComprovante } from "./actions";
 import { FormularioLancamento, type OpcoesLancamento } from "./formulario";
 import { JanelaCadastro } from "@/components/janela";
 
@@ -22,7 +23,6 @@ const FILTROS = [
   { valor: "pagamento_fatura", rotulo: "Faturas" },
   { valor: "pagamento_divida", rotulo: "Dívidas" },
   { valor: "aporte_meta", rotulo: "Metas" },
-  { valor: "cancelado", rotulo: "Cancelados" },
 ] as const;
 const FILTRAVEIS = new Set<string>(FILTROS.map((f) => f.valor));
 
@@ -69,7 +69,6 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
   const nomeConta = new Map(contas.map((c) => [c.id, c.rotulo]));
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const lista = !filtro ? lancamentos
-    : filtro === "cancelado" ? lancamentos.filter((l) => l.status === "cancelado")
     : filtro === "aporte_meta" ? lancamentos.filter((l) => l.tipo === "aporte_meta" || l.tipo === "resgate_meta")
     : lancamentos.filter((l) => l.tipo === filtro);
   const mes = mesParam(competencia);
@@ -87,7 +86,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
         <Linha rotulo="Despesas" valor={brl(total("despesa"))} />
         <Linha rotulo="Dívidas pagas" valor={brl(total("pagamento_divida"))} />
         <p className="mt-2 text-xs text-zinc-500">
-          Só o que foi lançado aqui (sem os cancelados). Compras no cartão entram na fatura, em Cartões. Pagar dívida não é despesa: abate o saldo dela.
+          Só o que foi lançado aqui. Compras no cartão entram na fatura, em Cartões. Pagar dívida não é despesa: abate o saldo dela.
         </p>
       </Card>
 
@@ -106,7 +105,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
           ))}
         </nav>
         {lista.length === 0 ? (
-          <p className="text-sm text-zinc-500">Nenhum lançamento {filtro === "cancelado" ? "cancelado " : filtro ? "desse tipo " : ""}neste mês.</p>
+          <p className="text-sm text-zinc-500">Nenhum lançamento {filtro ? "desse tipo " : ""}neste mês.</p>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {lista.map((l) => (
@@ -151,6 +150,12 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
             {contas && ` · ${contas}`}
           </span>
           {l.observacao && <span className="text-zinc-500">{l.observacao}</span>}
+          {l.comprovante_path && (
+            <a href={`/lancamentos/comprovante/${l.id}`} target="_blank" rel="noopener noreferrer"
+              className="self-start text-emerald-700 hover:underline dark:text-emerald-400">
+              <span aria-hidden>📎 </span>Ver comprovante
+            </a>
+          )}
         </div>
         <span className={`shrink-0 font-semibold tabular-nums ${cancelado ? "text-zinc-500 line-through" : ""}`}>
           {cancelado && <span className="sr-only">Cancelado: </span>}
@@ -164,16 +169,12 @@ function Item({ l, nomeConta, nomeCategoria, opcoes, hoje }: PropsItem) {
             <FormularioLancamento lancamento={l} opcoes={opcoes} hoje={hoje} />
           </Expansivel>
         )}
-        <div className="flex flex-wrap gap-2">
-          {cancelado ? (
-            <BotaoExcluir acao={reativarLancamento.bind(null, l.id)} rotulo="Reativar"
-              confirmacao={`Reativar o lançamento "${l.descricao}"? Ele volta a contar nos saldos e no resumo do mês.`} />
-          ) : (
-            <BotaoExcluir acao={cancelarLancamento.bind(null, l.id)} rotulo="Cancelar"
-              confirmacao={`Cancelar o lançamento "${l.descricao}"? Ele continua na lista, riscado, mas sai dos saldos e do resumo do mês. Dá para reativar depois.`} />
-          )}
-          <BotaoExcluir acao={excluirLancamento.bind(null, l.id)} confirmacao={`Excluir o lançamento "${l.descricao}"? Não dá para desfazer.`} />
-        </div>
+        <Expansivel rotulo={l.comprovante_path ? "Trocar comprovante" : "Anexar comprovante"}>
+          <FormularioComprovante acao={salvarComprovante.bind(null, l.id)} remover={removerComprovante.bind(null, l.id)}
+            temComprovante={Boolean(l.comprovante_path)} />
+        </Expansivel>
+        <BotaoExcluir acao={excluirLancamento.bind(null, l.id)}
+          confirmacao={`Excluir o lançamento "${l.descricao}"?${l.comprovante_path ? " O comprovante é apagado junto." : ""} Não dá para desfazer.`} />
       </div>
     </li>
   );

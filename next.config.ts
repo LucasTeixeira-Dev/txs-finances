@@ -34,6 +34,9 @@ const nextConfig: NextConfig = {
   // Só no `next dev`: libera abrir pelo IP da rede local (ex.: testar no celular em http://192.168.x.x:3000).
   // Sem isso, o Next bloqueia os scripts de dev e a página fica sem interação.
   allowedDevOrigins: ["192.168.*.*"],
+  // Comprovante de pagamento vai pela Server Action: até 4 MB de arquivo (a Vercel aceita 4,5 MB por requisição).
+  // O navegador reduz a foto antes e recusa o que passar de 4 MB; o bucket confere de novo.
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   // Geração de xlsx no Route Handler de exportação: usa recursos do Node, fica fora do bundle

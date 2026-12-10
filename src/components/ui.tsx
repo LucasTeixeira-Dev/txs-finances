@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { ESTILO_BOTAO } from "@/components/estilo-botao";
 import { AvisarSucesso } from "@/components/janela";
 import { iniciais } from "@/lib/carteira";
 
@@ -27,13 +28,9 @@ export function BlocoGrupo({ titulo, cor, children }: { titulo: string; cor: str
 }
 
 export function Botao({ variante = "primario", className = "", ...props }: ComponentProps<"button"> & { variante?: "primario" | "secundario" }) {
-  const estilo =
-    variante === "primario"
-      ? "bg-emerald-700 text-white hover:bg-emerald-800 disabled:bg-emerald-700/50"
-      : "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
   return (
     <button
-      className={`inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed ${estilo} ${className}`}
+      className={`${ESTILO_BOTAO[variante]} disabled:cursor-not-allowed ${className}`}
       {...props}
     />
   );

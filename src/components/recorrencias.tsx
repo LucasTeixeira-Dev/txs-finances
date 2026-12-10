@@ -6,6 +6,7 @@
  */
 
 import { useActionState, useId, useState } from "react";
+import { CampoComprovante } from "@/components/comprovante";
 import { Botao, Campo, Dica, Mensagem, Selecao } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import { salvarRecorrencia } from "@/lib/acoes-recorrencias";
@@ -188,9 +189,11 @@ type PropsPagamento = {
   botao?: string;
   /** rótulo do valor (padrão: Valor (R$)); a conta variável usa "Valor real pago (R$)" */
   rotuloValor?: string;
+  /** oferece anexar o comprovante (só quando a action grava o arquivo; nunca no cartão) */
+  comprovante?: boolean;
 };
 
-export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica, botao, rotuloValor }: PropsPagamento) {
+export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica, botao, rotuloValor, comprovante = false }: PropsPagamento) {
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
   const p = useId();
   const v = estado?.valores;
@@ -213,6 +216,7 @@ export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao
           <Campo rotulo="Cartão (compra 1×)" id={`${p}-cartao`} readOnly value={cartao ?? ""} />
         )}
         <Campo rotulo="Descrição" id={`${p}-descricao`} name="descricao" maxLength={120} defaultValue={v?.descricao ?? descricao} />
+        {comprovante && forma === "conta" && <CampoComprovante />}
       </div>
       {dica && <Dica>{dica}</Dica>}
       <Retorno estado={estado} />

@@ -876,3 +876,42 @@ select bloqueia('pagas antes numa dívida sem parcelas', format('insert into div
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
 select ok('intruso não vê o saldo das dívidas (RLS na view)', (select count(*) from vw_saldo_dividas where casa_id = :'casa2'), 0::bigint);
 reset role;
+
+\echo '=== Comprovantes de pagamento (migration comprovantes)'
+select ok('bucket comprovantes é privado, até 4 MB, só imagem e PDF', (select not public and file_size_limit = 4194304
+  and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] from storage.buckets where id = 'comprovantes'), true);
+select ok('pasta com nome estranho não é de ninguém (sem erro de conversão)', fn_membro_da_pasta('../abc'), false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+-- casa2 hoje: Leo e Ana. casa3: só o Leo.
+select fn_criar_casa('Viagem do Leo', '#7C3AED') as casa3 \gset
+select id as l_comp from lancamentos where casa_id = :'casa2' and descricao = 'Pagamento Cartão antigo' \gset
+select :'casa2' || '/' || gen_random_uuid() || '.jpg' as arq1, :'casa2' || '/' || gen_random_uuid() || '.pdf' as arq_grande,
+       :'casa2' || '/' || gen_random_uuid() || '.jpg' as arq_sumido, :'casa3' || '/' || gen_random_uuid() || '.jpg' as arq_outra \gset
+insert into storage.objects (bucket_id, name, metadata) values ('comprovantes', :'arq1', '{"size": 300000}'), ('comprovantes', :'arq_outra', '{"size": 1000}');
+update lancamentos set comprovante_path = :'arq1' where id = :'l_comp';
+select ok('Leo anexa o comprovante na pasta da casa', (select comprovante_path from lancamentos where id = :'l_comp'), :'arq1');
+select bloqueia('comprovante apontando para a pasta de outra casa', format('update lancamentos set comprovante_path = %L where id = %L', :'arq_outra', :'l_comp'));
+select bloqueia('comprovante que não foi enviado', format('update lancamentos set comprovante_path = %L where id = %L', :'arq_sumido', :'l_comp'));
+select bloqueia('comprovante com pasta extra', format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'comprovantes', :'casa2' || '/a/b.jpg'));
+select bloqueia('arquivo na pasta de uma casa de que não é membro', format('insert into storage.objects (bucket_id, name) values (%L, %L)',
+  'comprovantes', '00000000-0000-0000-0000-0000000000aa/' || gen_random_uuid() || '.jpg'));
+-- Cota: 100 MB por casa, pelo tamanho real dos arquivos
+insert into storage.objects (bucket_id, name, metadata) values ('comprovantes', :'arq_grande', '{"size": 110000000}');
+select bloqueia('passou da cota de 100 MB da casa', format('update lancamentos set comprovante_path = %L where id = %L', :'arq_grande', :'l_comp'));
+delete from storage.objects where bucket_id = 'comprovantes' and name = :'arq_grande';
+select ok('o arquivo grande foi apagado (o comprovante antigo continua)', (select comprovante_path from lancamentos where id = :'l_comp'), :'arq1');
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select ok('Ana (mesma carteira) vê o comprovante do Leo', (select count(*) from storage.objects where bucket_id = 'comprovantes' and name = :'arq1'), 1::bigint);
+select ok('Ana não vê os comprovantes de outra carteira do Leo', (select count(*) from storage.objects where bucket_id = 'comprovantes' and name = :'arq_outra'), 0::bigint);
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso não vê comprovante nenhum', (select count(*) from storage.objects where bucket_id = 'comprovantes'), 0::bigint);
+select bloqueia('intruso não envia para a pasta da casa', format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'comprovantes', :'casa2' || '/' || gen_random_uuid() || '.jpg'));
+delete from storage.objects where bucket_id = 'comprovantes' and name = :'arq1';  -- RLS: 0 linhas
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+select ok('intruso não apaga comprovante', (select count(*) from storage.objects where name = :'arq1'), 1::bigint);
+update lancamentos set comprovante_path = null where id = :'l_comp';
+delete from storage.objects where bucket_id = 'comprovantes' and name = :'arq1';
+select ok('remover: o lançamento fica sem comprovante e o arquivo sai do Storage',
+  (select coalesce(comprovante_path, 'nulo') from lancamentos where id = :'l_comp') || '/' || (select count(*) from storage.objects where name = :'arq1'), 'nulo/0');
+reset role;

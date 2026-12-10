@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { contasLivres, mensagemErro, opcional, texto, valoresDe, type EstadoForm } from "@/lib/acoes";
+import { gravarComComprovante } from "@/lib/comprovantes";
 import { getCasa, getUsuario, type Recorrencia } from "@/lib/dados";
 import { lerValorBR, mesDeCampo, mesDeData } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -85,7 +86,7 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
     const avulsa = atual.natureza === "avulsa";
     // A avulsa existe num mês só: depois de paga, editar seria mexer no próprio pagamento
     if (avulsa && (await jaFoiFeita(casa.id, id))) {
-      return { erro: `Ela já foi ${atual.tipo === "receita" ? "recebida" : "paga"}. Para corrigir, cancele o lançamento (ou a compra no cartão) e ${atual.tipo === "receita" ? "receba" : "pague"} de novo.`, valores };
+      return { erro: `Ela já foi ${atual.tipo === "receita" ? "recebida" : "paga"}. Para corrigir, exclua o lançamento (ou a compra no cartão) e ${atual.tipo === "receita" ? "receba" : "pague"} de novo.`, valores };
     }
     if (avulsa && !vencimento) return { erro: "Informe a data.", valores };
     const valorAvulsa = avulsa ? lerValorBR(texto(formData, "valor_previsto")) : null;
@@ -228,19 +229,22 @@ export async function pagarRecorrencia(id: string, competencia: string, _estado:
   } else {
     if (!d.conta_id) return { erro: r.tipo === "receita" ? "Escolha a conta onde entrou." : "Escolha a conta de onde saiu.", valores };
     if (await usaContaLivre(casa.id, d.conta_id)) return { erro: "Use uma conta do pote, não a conta livre.", valores };
-    const { error } = await supabase.from("lancamentos").insert({
-      casa_id: casa.id,
-      tipo: r.tipo,
-      descricao: d.descricao,
-      valor: d.valor,
-      data: d.data,
-      competencia, // conta do mês, mesmo se paga em outro dia
-      conta_origem_id: r.tipo === "despesa" ? d.conta_id : null,
-      conta_destino_id: r.tipo === "receita" ? d.conta_id : null,
-      categoria_id: r.categoria_id,
-      recorrencia_id: r.id,
-      natureza_receita: r.tipo === "receita" ? r.natureza : null, // o banco confere pelo cadastro
-    });
+    const { error, erroArquivo } = await gravarComComprovante(supabase, casa.id, formData, (comprovante_path) =>
+      supabase.from("lancamentos").insert({
+        casa_id: casa.id,
+        tipo: r.tipo,
+        descricao: d.descricao,
+        valor: d.valor,
+        data: d.data,
+        competencia, // conta do mês, mesmo se paga em outro dia
+        conta_origem_id: r.tipo === "despesa" ? d.conta_id : null,
+        conta_destino_id: r.tipo === "receita" ? d.conta_id : null,
+        categoria_id: r.categoria_id,
+        recorrencia_id: r.id,
+        natureza_receita: r.tipo === "receita" ? r.natureza : null, // o banco confere pelo cadastro
+        comprovante_path,
+      }));
+    if (erroArquivo) return { erro: erroArquivo, valores };
     if (error) return { erro: mensagemErro(error, jaFeito), valores };
   }
 
@@ -301,7 +305,7 @@ export async function excluirRecorrencia(id: string): Promise<EstadoForm> {
   const supabase = await createClient();
   const { error } = await supabase.from("recorrencias").delete().eq("casa_id", casa.id).eq("id", id);
   if (error?.code === "23503") {
-    return { erro: `Ela já foi ${r.tipo === "receita" ? "recebida" : "paga"}. Para desfazer, cancele o lançamento em Lançamentos antes de excluir.` };
+    return { erro: `Ela já foi ${r.tipo === "receita" ? "recebida" : "paga"}. Para desfazer, exclua o lançamento em Lançamentos antes de excluir a conta.` };
   }
   if (error) return { erro: mensagemErro(error, "") };
   atualizarTelas();

@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.12)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.13)
 
 > Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 10/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (320 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (335 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -16,6 +16,7 @@
 - v0.10: a **conta variável a pagar** (luz, água) passa a ter **valor planejado**: ele entra no planejado da categoria, nas pendências e no disponível; ao pagar, digita-se o **valor real pago** e a tela mostra a diferença. O planejado muda por "Novo valor a partir de…". As variáveis antigas, sem planejado, continuam pelo último valor pago até alguém informar um em Editar. A renda variável segue sem valor (migration `variavel_com_planejado`). Conta paga fica travada no mês (sem Editar, Novo valor e Excluir): para corrigir, cancela-se o lançamento.
 - v0.11: **Para confirmar** (RF27a). No dia do vencimento, a conta a pagar ou a parcela de dívida não paga vai para o topo do Início e da página do sino com **Confirmar pagamento** (data de hoje; vencida, a data é informada) e **Não confirmar**: "Não foi cobrada este mês" (sai do mês, do planejado e do disponível) ou "Lembrar amanhã". Os avisos de "vence amanhã" também podem ser confirmados. Tabela `ajustes_mes` e situação **não cobrada** (C14) (migration `confirmar_pagamentos`).
 - v0.12: **dívidas por acordo e parcelas, sem juros** (RF19, RF19a, C09). Saem a taxa de juros, a estimativa de juros do mês, os prazos pela tabela Price e o alerta "parcela não cobre os juros". Entram valor original (obrigatório) e valor do acordo (opcional: com ele o saldo conta a partir do acordo e aparece a economia), número de parcelas, parcelas já pagas antes e a contagem "3 de 10 pagas · faltam 7". Pagar dívida também pela opção **Dívida** em Lançamentos, que sugere a próxima parcela; Lançamentos mostra Despesas e Dívidas pagas separadas. As dívidas que já tinham parcela ganham o número de parcelas pelo acordo ÷ parcela (migrations `dividas_acordo_parcelas` e `dividas_valor_acordo`). Parcela marcada como não cobrada tem Desfazer em Dívidas.
+- v0.13: **comprovantes de pagamento** (RF11a), opcionais: foto ou PDF ao pagar conta ou dívida e no novo lançamento; depois, "Anexar comprovante" na lista de Lançamentos. Bucket privado `comprovantes` (até 4 MB por arquivo, 100 MB por carteira, só membros da carteira), aberto por URL assinada de 60 s (migration `comprovantes`). Sai o **Cancelar/Reativar** de lançamento: para tirar, Excluir. Todos os botões passam a ter o mesmo tamanho.
 
 ---
 
@@ -79,9 +80,10 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 ### Lançamentos
 - **RF09** Tipos: receita, despesa, transferência, pagamento de fatura, pagamento de dívida, aporte e resgate de meta.
 - **RF10** Lançamentos de conta não têm responsável nem cor. Quem digitou fica registrado na auditoria.
-- **RF11** Status: efetivado ou cancelado. Só efetivados entram nos números. **Cancelar** mantém o lançamento na lista (riscado, filtro "Cancelados") e pode ser desfeito com **Reativar**; excluir apaga de vez. **Agendar** = lançar com data futura: aparece como "Agendado" e só entra no saldo quando a data chega. O status `previsto` existe no banco, mas não é usado pelo app.
+- **RF11** Status: efetivado (o app só cria efetivados) e só efetivados entram nos números. Para tirar um lançamento, **Excluir** (apaga de vez; fica no Histórico). O botão Cancelar/Reativar saiu na v0.13; o status `cancelado` continua no banco e, se existir, é ignorado nos cálculos. **Agendar** = lançar com data futura: aparece como "Agendado" e só entra no saldo quando a data chega. O status `previsto` existe no banco, mas não é usado pelo app.
 
 ### Cartões
+- **RF11a** Comprovante (opcional): um arquivo por lançamento, foto (reduzida no aparelho para até 1600 px, sem os metadados de localização) ou PDF até 4 MB. Fica na pasta da carteira no Storage, que só os membros dela leem, enviam e apagam; a cota é de 100 MB por carteira, somada pelo tamanho real dos arquivos. Excluir o lançamento (ou a carteira) apaga o comprovante. Compras no cartão não têm comprovante (a fatura cumpre esse papel).
 - **RF12** Compra lançada uma a uma: cartão, data, descrição, categoria, valor total, nº de parcelas (1–60) e **quem usou** (por padrão, quem está logado).
 - **RF13** A lista mostra a parcela como "x/N" na **cor de quem usou**.
 - **RF14** Estorno ou crédito: compra com valor negativo.
@@ -479,7 +481,7 @@ erDiagram
 | `recorrencias` | despesa → A pagar · receita → A receber; `natureza` fixa (com valor), variável (com valor planejado a pagar; sem valor a receber) ou avulsa (com valor, `inicio_mes` = `fim_mes`) |
 | `faturas`, `compras_cartao`, `parcelas_cartao` | Cartão (faturas e parcelas são derivadas); `compras_cartao.responsavel_id` = quem usou |
 | `dividas`, `movimentos_divida`, `metas` | Dívidas (`valor_original` obrigatório, `valor_acordo` opcional, `num_parcelas`, `parcela_combinada`, `parcelas_pagas_antes`; tem parcelas ⇔ tem valor da parcela) e objetivos |
-| `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa) |
+| `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa); `comprovante_path` (opcional, bucket privado `comprovantes`) |
 | `orcamento_itens` | Planejado manual |
 | `ajustes_mes` | Por conta a pagar ou dívida e mês: `nao_cobrada` ("Não foi cobrada este mês") e `lembrar_em` ("Lembrar amanhã"). Só despesas; RLS por carteira |
 | `audit_log` | Histórico |

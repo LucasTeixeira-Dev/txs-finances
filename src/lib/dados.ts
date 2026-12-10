@@ -254,6 +254,8 @@ export type Lancamento = {
   conta_origem_id: string | null; conta_destino_id: string | null; categoria_id: string | null;
   recorrencia_id: string | null; natureza_receita: "fixa" | "variavel" | "avulsa" | null; observacao: string | null;
   status: "previsto" | "efetivado" | "cancelado";
+  /** caminho no bucket privado "comprovantes" (abre por /lancamentos/comprovante/{id}) */
+  comprovante_path: string | null;
 };
 
 /** Lançamentos de uma competência (mês), mais recentes primeiro. Inclui os cancelados (RF11), que a tela mostra riscados. */
@@ -261,7 +263,7 @@ export async function getLancamentos(casaId: string, competencia: string): Promi
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("lancamentos")
-    .select("id, tipo, descricao, valor, data, competencia, conta_origem_id, conta_destino_id, categoria_id, recorrencia_id, natureza_receita, observacao, status")
+    .select("id, tipo, descricao, valor, data, competencia, conta_origem_id, conta_destino_id, categoria_id, recorrencia_id, natureza_receita, observacao, status, comprovante_path")
     .eq("casa_id", casaId)
     .eq("competencia", competencia)
     .order("data", { ascending: false })

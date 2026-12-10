@@ -100,13 +100,14 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
               contas={ctx.opcoes.contas}
               cartao={r.forma === "cartao" ? onde.replace(/^cartão /, "") : undefined}
               rotuloValor={variavel && !receita ? "Valor real pago (R$)" : undefined}
+              comprovante
               dica={variavel && comValor
                 ? `Já vem preenchido com o planejado (${brl(r.valor_previsto)}). Troque pelo valor que veio na conta.`
                 : !comValor && r.ultimo_valor !== null ? `Referência: ${brl(r.ultimo_valor)} no último ${receita ? "recebimento" : "pagamento"}.` : undefined}
             />
           </Expansivel>
         )}
-        {/* Paga/recebida: travada neste mês. Corrigir = cancelar o lançamento (ou a compra) e pagar de novo. */}
+        {/* Paga/recebida: travada neste mês. Corrigir = excluir o lançamento (ou a compra) e pagar de novo. */}
         {!feita && <Expansivel rotulo="Editar">
           <FormularioRecorrencia
             recorrencia={r.cadastro}
@@ -149,7 +150,7 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
       )}
       {feita && (
         <p className="text-xs text-zinc-500">
-          {receita ? "Recebida" : "Paga"}. Para corrigir o valor, a data ou a conta, cancele {r.forma === "cartao" ? "a compra no cartão" : "o lançamento em Lançamentos"} e {receita ? "receba" : "pague"} de novo.
+          {receita ? "Recebida" : "Paga"}. Para corrigir o valor, a data ou a conta, exclua {r.forma === "cartao" ? "a compra no cartão" : "o lançamento em Lançamentos"} e {receita ? "receba" : "pague"} de novo.
         </p>
       )}
     </li>

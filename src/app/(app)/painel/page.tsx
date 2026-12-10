@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ListaAvisos } from "@/components/avisos";
+import { ESTILO_BOTAO } from "@/components/estilo-botao";
 import { ColunasMeses, ListaMedidores } from "@/components/graficos";
 import { Card, Carregando, Etiqueta, Linha, OQueE } from "@/components/ui";
 import { opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
@@ -217,7 +218,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
 
       {/* O resto do mês fica recolhido: quem quer o detalhe abre */}
       <details className="group">
-        <summary className="inline-flex cursor-pointer list-none items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800 [&::-webkit-details-marker]:hidden">
+        <summary className={`${ESTILO_BOTAO.secundario} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
           <span className="group-open:hidden">Ver detalhes do mês</span>
           <span className="hidden group-open:inline">Esconder detalhes do mês</span>
         </summary>

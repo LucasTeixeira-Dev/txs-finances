@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState, type ReactNode } from "react";
+import { CampoComprovante } from "@/components/comprovante";
 import { Botao, Campo, Dica, Mensagem, Selecao } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import type { Opcao } from "@/lib/cadastros";
@@ -113,6 +114,8 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
         )}
         <Campo rotulo="Observação (opcional)" id={`${p}-obs`} name="observacao" maxLength={500}
           defaultValue={v?.observacao ?? l?.observacao ?? ""} />
+        {/* Na edição, o comprovante é anexado ou trocado em "Comprovante", na lista */}
+        {!l && <CampoComprovante />}
       </div>
 
       {tipo === "transferencia" && (
@@ -164,6 +167,7 @@ function FormularioPagarDivida({ seletor, dividas, contas, hoje }: { seletor: Re
           </Selecao>
           <Campo key={`descricao-${escolhida}`} rotulo="Descrição" id={`${p}-descricao`} name="descricao" maxLength={120}
             defaultValue={v?.divida_id === escolhida && v?.descricao ? v.descricao : d ? `Pagamento ${d.rotulo}` : ""} />
+          <CampoComprovante />
         </div>
       )}
       {d && (

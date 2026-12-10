@@ -260,13 +260,21 @@ export default function PaginaComoUsar() {
             continua certo. Dá para <strong>Reativar</strong> depois. Numa categoria principal, basta uma subcategoria em
             uso para a exclusão ser recusada, e nesse caso nada é apagado.
           </Pergunta>
-          <Pergunta texto="Qual a diferença entre cancelar e excluir um lançamento?">
-            <strong>Cancelar</strong> deixa o lançamento na lista, riscado, mas tira dos saldos, do resumo e das contas pagas
-            (ex.: um Pix que voltou ou um boleto que não foi pago). Dá para <strong>Reativar</strong> depois. Use o filtro
-            Cancelados para achá-los. <strong>Excluir</strong> apaga de vez e não dá para desfazer.
+          <Pergunta texto="Lancei errado. Como corrijo?">
+            Despesa, receita e transferência têm <strong>Editar</strong>. Para tirar um lançamento (um Pix que voltou, um boleto
+            que não foi pago), use <strong>Excluir</strong>: ele sai dos saldos, do resumo e das contas pagas. Não dá para
+            desfazer, mas fica registrado em Configurações → Histórico.
+          </Pergunta>
+          <Pergunta texto="Posso guardar o comprovante?">
+            Sim, é opcional. Ao pagar uma conta ou uma dívida, ou num novo lançamento, use o campo <strong>Comprovante (foto ou
+            PDF)</strong>: no celular ele abre a câmera ou a galeria. A foto é reduzida no próprio aparelho antes de enviar (e
+            perde a localização GPS); o PDF vai como está, até 4 MB. Confirmou com 1 clique? Em Lançamentos, use
+            <strong> Anexar comprovante</strong> no lançamento. O <strong>📎 Ver comprovante</strong> abre o arquivo. Só quem
+            participa da carteira vê; excluir o lançamento apaga o comprovante junto. Cada carteira tem até 100 MB de
+            comprovantes (uns 300).
           </Pergunta>
           <Pergunta texto="Quem mudou esse valor?">
-            Veja em <strong>Configurações → Histórico</strong>: cada inclusão, alteração, cancelamento e exclusão aparece com
+            Veja em <strong>Configurações → Histórico</strong>: cada inclusão, alteração e exclusão aparece com
             quem fez, quando e o que mudou (ex.: valor de R$ 100,00 para R$ 120,00). Dá para filtrar por pessoa e por tipo de
             cadastro.
           </Pergunta>
@@ -297,7 +305,7 @@ export default function PaginaComoUsar() {
             valor antes de chegar?&rdquo; Se sim, é fixa.
           </Pergunta>
           <Pergunta texto="Cadastrei uma conta avulsa errada. Como tiro?">
-            Use <strong>Excluir</strong> na própria conta. Se ela já foi paga ou recebida, cancele antes o lançamento em
+            Use <strong>Excluir</strong> na própria conta. Se ela já foi paga ou recebida, exclua antes o lançamento em
             Lançamentos (a avulsa fica presa ao pagamento). Fixas e variáveis não são excluídas: use <strong>Remover</strong>,
             que guarda os meses anteriores no histórico.
           </Pergunta>
