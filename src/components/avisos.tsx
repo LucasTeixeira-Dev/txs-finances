@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { ConfirmarAviso } from "@/components/confirmar";
 import { sujeito, type Aviso } from "@/lib/avisos";
+import type { Opcao } from "@/lib/cadastros";
 import { brl } from "@/lib/format";
 
 /** Cor do aviso: vermelho atrasado, âmbar hoje/amanhã, neutro nos próximos dias. */
@@ -9,8 +11,11 @@ function cor(dias: number): string {
   return "bg-zinc-400";
 }
 
-/** "Sua conta Aluguel vence amanhã · R$ 2.000,00", com link para a tela onde se paga. */
-export function ListaAvisos({ avisos }: { avisos: Aviso[] }) {
+/**
+ * "Sua conta Aluguel vence amanhã · R$ 2.000,00", com link para a tela onde se paga.
+ * Com `acoes`, contas a pagar e parcelas de dívida ganham [Confirmar pagamento] [Não confirmar].
+ */
+export function ListaAvisos({ avisos, acoes }: { avisos: Aviso[]; acoes?: { hoje: string; contas: Opcao[] } }) {
   return (
     <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
       {avisos.map((a) => (
@@ -29,6 +34,7 @@ export function ListaAvisos({ avisos }: { avisos: Aviso[] }) {
               )}
             </span>
           </Link>
+          {acoes && a.confirmacao && <ConfirmarAviso c={a.confirmacao} dias={a.dias} hoje={acoes.hoje} contas={acoes.contas} />}
         </li>
       ))}
     </ul>

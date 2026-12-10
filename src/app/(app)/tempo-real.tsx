@@ -10,6 +10,7 @@ const TABELAS = [
   "compras_cartao",
   "faturas",
   "recorrencias",
+  "ajustes_mes",
   "orcamento_itens",
   "dividas",
   "movimentos_divida",

@@ -5,10 +5,10 @@ import { Suspense, type ReactNode } from "react";
 import { ListaAvisos } from "@/components/avisos";
 import { ColunasMeses, ListaMedidores } from "@/components/graficos";
 import { Card, Carregando, Etiqueta, Linha, OQueE } from "@/components/ui";
-import { ROTULO_FATURA } from "@/lib/cadastros";
+import { opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
 import { EXPLICACAO } from "@/lib/explicacoes";
 import {
-  getAvisos, getCartoes, getCasa, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrimeirosPassos,
+  getAvisos, getCartoes, getCasa, getContas, getFaturasMes, getGastosMes, getIndicadores, getPosicao, getPrimeirosPassos,
   getResumoMes, getResumoPeriodo, getSaldoDividas, getSaldoMetas, getUsoPorPessoa,
 } from "@/lib/dados";
 import { colunasPeriodo, medidoresCartoes, medidoresGastos } from "@/lib/graficos-dados";
@@ -34,8 +34,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
+  const hoje = hojeISO();
   const [resumo, indicadores, posicao, faturas, cartoes, gastos, uso, dividas, metas, passos,
-    periodo, avisos] =
+    periodo, avisos, contas] =
     await Promise.all([
       getResumoMes(casa.id, competencia),
       getIndicadores(casa.id, competencia),
@@ -48,7 +49,8 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
       getSaldoMetas(casa.id),
       getPrimeirosPassos(casa.id),
       getResumoPeriodo(casa.id, somarMeses(competencia, -5), competencia),
-      getAvisos(casa.id, hojeISO()),
+      getAvisos(casa.id, hoje),
+      getContas(casa.id),
     ]);
 
   const sobra = num(resumo?.sobra) ?? 0;
@@ -56,6 +58,9 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
   const faturaDo = new Map(faturas.map((f) => [f.cartao_id, f]));
   const cartoesDoMes = cartoes.filter((k) => k.ativo || faturaDo.has(k.id));
   const dividasAbertas = dividas.filter((d) => !d.quitada);
+  const acoes = { hoje, contas: opcoesConta(contas) };
+  const paraConfirmar = avisos.filter((a) => a.confirmacao && a.dias <= 0);
+  const outrosAvisos = avisos.filter((a) => !paraConfirmar.includes(a));
 
   // RF05 · primeiros passos: some quando tudo está feito ou quando alguém escolhe "Não mostrar mais"
   const { feitos, total, proximo } = progresso(passos.contagens);
@@ -65,13 +70,20 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
     <>
       <SeletorMes caminho="/painel" competencia={competencia} />
 
-      {/* Avisos de vencimento: sempre de hoje, qualquer que seja o mês escolhido */}
-      {avisos.length > 0 && (
-        <Card titulo={`Avisos de vencimento (${avisos.length})`}>
-          <ListaAvisos avisos={avisos.slice(0, 5)} />
-          {avisos.length > 5 && (
+      {/* Avisos: sempre de hoje, qualquer que seja o mês escolhido. Venceu ou vence hoje e dá para
+          confirmar (conta a pagar ou parcela de dívida): "Para confirmar", no topo e completo. */}
+      {paraConfirmar.length > 0 && (
+        <Card titulo={`Para confirmar (${paraConfirmar.length})`}>
+          <p className="mb-1 text-sm text-zinc-600 dark:text-zinc-400">Venceu ou vence hoje. Já pagou? Confirme. Não veio? Toque em Não confirmar.</p>
+          <ListaAvisos avisos={paraConfirmar} acoes={acoes} />
+        </Card>
+      )}
+      {outrosAvisos.length > 0 && (
+        <Card titulo={`Avisos de vencimento (${outrosAvisos.length})`}>
+          <ListaAvisos avisos={outrosAvisos.slice(0, 5)} acoes={acoes} />
+          {outrosAvisos.length > 5 && (
             <Link href="/avisos" className="mt-2 inline-block text-sm text-emerald-700 underline dark:text-emerald-400">
-              Ver todos os {avisos.length} avisos →
+              Ver todos os {outrosAvisos.length} avisos →
             </Link>
           )}
         </Card>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  diaNoMes, diasAte, fraseAviso, itensContas, itensDividas, itensFaturas, montarAvisos, quandoVence, type ItemVencimento,
+  aplicarAjustes, confirmaComUmClique, diaNoMes, diasAte, fraseAviso, itensContas, itensDividas, itensFaturas, montarAvisos,
+  quandoVence, type Confirmacao, type ItemVencimento,
 } from "@/lib/avisos";
 
 const HOJE = "2026-12-28";
@@ -85,5 +86,55 @@ describe("avisos de vencimento: o que entra", () => {
   it("dia 31 em fevereiro vira o último dia", () => {
     expect(diaNoMes("2027-02-01", 31)).toBe("2027-02-28");
     expect(diaNoMes("2028-02-01", 31)).toBe("2028-02-29");
+  });
+});
+
+describe("Para confirmar", () => {
+  const conta: Confirmacao = {
+    alvo: "conta", id: "r1", competencia: "2026-12-01", descricao: "Aluguel", valor: 2000, variavel: false, forma: "conta", contaId: "c1",
+  };
+
+  it("1 clique: fixa/avulsa com valor e conta (ou cartão), até o dia do vencimento", () => {
+    expect(confirmaComUmClique(conta, 1)).toBe(true);
+    expect(confirmaComUmClique(conta, 0)).toBe(true);
+    expect(confirmaComUmClique({ ...conta, forma: "cartao", contaId: null }, 0)).toBe(true);
+  });
+
+  it("abre o formulário: já venceu (pede a data), variável, sem conta, sem valor ou parcela de dívida", () => {
+    expect(confirmaComUmClique(conta, -1)).toBe(false);
+    expect(confirmaComUmClique({ ...conta, variavel: true }, 0)).toBe(false);
+    expect(confirmaComUmClique({ ...conta, contaId: null }, 0)).toBe(false);
+    expect(confirmaComUmClique({ ...conta, valor: null }, 0)).toBe(false);
+    expect(confirmaComUmClique({ ...conta, alvo: "divida" }, 0)).toBe(false);
+  });
+
+  it("contas e parcelas trazem o mês, o valor e a conta para confirmar; faturas não", () => {
+    const [c] = itensContas([{
+      recorrencia_id: "r1", descricao: "Luz", tipo: "despesa", natureza: "variavel", valor_previsto: "150", ultimo_valor: null,
+      vencimento: "2027-01-10", situacao: "pendente", forma: "conta", conta_id: "c1",
+    }]);
+    expect(c.confirmacao).toEqual({
+      alvo: "conta", id: "r1", competencia: "2027-01-01", descricao: "Luz", valor: 150, variavel: true, forma: "conta", contaId: "c1",
+    });
+    const [d] = itensDividas([{ id: "d1", credor: "Tio", dia_vencimento: 20, data_inicio: "2026-01-01", parcela_combinada: "200", quitada: false }],
+      [], ["2026-12-01"]);
+    expect(d.confirmacao).toMatchObject({ alvo: "divida", id: "d1", competencia: "2026-12-01", valor: 200, contaId: null });
+    expect(itensFaturas([{ id: "f", cartao: "Nu", competencia: "2026-12-01", data_vencimento: "2026-12-12", falta_pagar: "10" }])[0].confirmacao)
+      .toBeUndefined();
+  });
+
+  it("não cobrada some; lembrar amanhã some até o dia marcado; outro mês continua", () => {
+    const itens: ItemVencimento[] = [
+      { ...item("Aluguel", "2026-12-10"), confirmacao: conta },
+      { ...item("Tio", "2026-12-20", "divida"), confirmacao: { ...conta, alvo: "divida", id: "d1" } },
+      { ...item("Aluguel jan", "2027-01-10"), confirmacao: { ...conta, competencia: "2027-01-01" } },
+      item("Nubank", "2026-12-12", "fatura"),
+    ];
+    const nomes = (ajustes: Parameters<typeof aplicarAjustes>[1], hoje = HOJE) => aplicarAjustes(itens, ajustes, hoje).map((i) => i.nome);
+    expect(nomes([{ recorrencia_id: "r1", divida_id: null, competencia: "2026-12-01", nao_cobrada: true, lembrar_em: null }]))
+      .toEqual(["Tio", "Aluguel jan", "Nubank"]);
+    const amanha = [{ recorrencia_id: null, divida_id: "d1", competencia: "2026-12-01", nao_cobrada: false, lembrar_em: "2026-12-29" }];
+    expect(nomes(amanha)).toEqual(["Aluguel", "Aluguel jan", "Nubank"]);
+    expect(nomes(amanha, "2026-12-29")).toEqual(["Aluguel", "Tio", "Aluguel jan", "Nubank"]);
   });
 });

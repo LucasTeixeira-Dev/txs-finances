@@ -274,6 +274,16 @@ export default function PaginaComoUsar() {
             Pagou, o aviso some. Os avisos aparecem quando você abre a plataforma; o celular não recebe notificação com o app
             fechado.
           </Pergunta>
+          <Pergunta texto="O que é o &ldquo;Para confirmar&rdquo;?">
+            No dia do vencimento, a conta a pagar ou a parcela de dívida ainda não paga vai para o topo do Início e do sino em
+            <strong> Para confirmar</strong>. <strong>Confirmar pagamento</strong> registra com a data de hoje: a conta fixa ou
+            avulsa com conta cadastrada vai com 1 clique (no cartão, lança a compra 1× na fatura); a variável pede o valor real
+            pago; sem conta cadastrada ou na dívida, você escolhe a conta. Se já venceu, você também informa a data em que pagou
+            (vem preenchida com hoje). Dá para confirmar antes do vencimento pelos avisos de &ldquo;vence amanhã&rdquo;: a data do
+            pagamento é a de hoje e o vencimento continua o mesmo. <strong>Não confirmar</strong> oferece &ldquo;Não foi cobrada
+            este mês&rdquo; (sai do mês, do planejado e do disponível; desfaça em Contas do mês) ou &ldquo;Lembrar
+            amanhã&rdquo; (o aviso volta no dia seguinte, para os dois).
+          </Pergunta>
           <Pergunta texto="Fixa, variável ou avulsa: qual escolher?">
             <strong>Fixa</strong>: se repete todo mês com o mesmo valor (aluguel, salário). <strong>Variável</strong>: se repete
             todo mês, mas o valor muda (luz, comissão). A conta variável a pagar tem um valor planejado, que entra no

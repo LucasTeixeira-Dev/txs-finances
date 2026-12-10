@@ -1,7 +1,8 @@
 /**
- * Avisos de vencimento dentro da plataforma (sem push, sem cron, sem nada guardado).
+ * Avisos de vencimento dentro da plataforma (sem push, sem cron).
  * Calculados na hora a partir do que já existe: contas do mês (C14), faturas em aberto e
- * dívidas com dia de vencimento. Pagou, o aviso some sozinho.
+ * dívidas com dia de vencimento. Pagou, o aviso some sozinho. Contas e parcelas de dívida trazem
+ * o Confirmar pagamento; "Não foi cobrada este mês" e "Lembrar amanhã" ficam em ajustes_mes.
  * Aqui só a regra (pura, testada); a busca dos dados fica em dados.ts.
  */
 
@@ -19,7 +20,50 @@ export type ItemVencimento = {
   /** conta variável: o valor é uma estimativa (o planejado ou, sem ele, o último pago) */
   estimado?: "planejado" | "último valor";
   href: string;
+  /** contas a pagar e parcelas de dívida: o que o "Confirmar pagamento" precisa (faturas não têm) */
+  confirmacao?: Confirmacao;
 };
+
+/** Dados para confirmar o pagamento direto do aviso (Para confirmar). */
+export type Confirmacao = {
+  alvo: "conta" | "divida";
+  /** recorrência ou dívida */
+  id: string;
+  /** mês da conta ou da parcela (AAAA-MM-01) */
+  competencia: string;
+  descricao: string;
+  /** valor sugerido: o da conta, o planejado da variável ou a parcela combinada */
+  valor: number | null;
+  /** variável: pede o valor real pago */
+  variavel: boolean;
+  forma: "conta" | "cartao";
+  /** conta cadastrada para pagar (null: escolhe na hora) */
+  contaId: string | null;
+};
+
+/** Marcações do mês (tabela ajustes_mes): "Não foi cobrada este mês" e "Lembrar amanhã". */
+export type AjusteMes = {
+  recorrencia_id: string | null; divida_id: string | null; competencia: string;
+  nao_cobrada: boolean; lembrar_em: string | null;
+};
+
+/**
+ * Confirmar com 1 clique (sem formulário): conta fixa ou avulsa, com valor, com a conta (ou o cartão)
+ * já cadastrada e ainda não vencida (a data de pagamento é hoje). Variável, sem conta, parcela de dívida
+ * ou já vencida (a pessoa informa a data) abrem o formulário curto.
+ */
+export function confirmaComUmClique(c: Confirmacao, dias: number): boolean {
+  return c.alvo === "conta" && !c.variavel && c.valor !== null && dias >= 0 && (c.forma === "cartao" || c.contaId !== null);
+}
+
+/** Tira o que foi marcado como não cobrado no mês e o que foi adiado ("Lembrar amanhã") para depois de hoje. */
+export function aplicarAjustes(itens: ItemVencimento[], ajustes: AjusteMes[], hoje: string): ItemVencimento[] {
+  const chave = (alvo: string, id: string, competencia: string) => `${alvo}|${id}|${competencia.slice(0, 7)}`;
+  const esconder = new Set(ajustes
+    .filter((a) => a.nao_cobrada || (a.lembrar_em !== null && a.lembrar_em > hoje))
+    .map((a) => a.recorrencia_id ? chave("conta", a.recorrencia_id, a.competencia) : chave("divida", a.divida_id ?? "", a.competencia)));
+  return itens.filter((i) => !i.confirmacao || !esconder.has(chave(i.confirmacao.alvo, i.confirmacao.id, i.confirmacao.competencia)));
+}
 
 export type Aviso = ItemVencimento & { dias: number; quando: string };
 
@@ -74,6 +118,7 @@ const mesDe = (data: string) => data.slice(0, 7);
 export function itensContas(linhas: {
   recorrencia_id: string; descricao: string; tipo: "receita" | "despesa"; natureza: "fixa" | "variavel" | "avulsa";
   valor_previsto: unknown; ultimo_valor: unknown; vencimento: string; situacao: string;
+  forma?: "conta" | "cartao"; conta_id?: string | null;
 }[]): ItemVencimento[] {
   return linhas
     .filter((r) => r.tipo === "despesa" && (r.situacao === "pendente" || r.situacao === "atrasada"))
@@ -81,10 +126,15 @@ export function itensContas(linhas: {
       const variavel = r.natureza === "variavel";
       const planejado = numero(r.valor_previsto); // variável antiga, sem planejado: usa o último pago
       const estimado = !variavel ? undefined : planejado !== null ? "planejado" as const : "último valor" as const;
+      const valor = planejado ?? (variavel ? numero(r.ultimo_valor) : null);
       return {
         tipo: "conta" as const, id: r.recorrencia_id, nome: r.descricao, vencimento: r.vencimento,
-        valor: planejado ?? (variavel ? numero(r.ultimo_valor) : null), estimado,
+        valor, estimado,
         href: `/contas/pagar?mes=${mesDe(r.vencimento)}`,
+        confirmacao: {
+          alvo: "conta" as const, id: r.recorrencia_id, competencia: `${mesDe(r.vencimento)}-01`, descricao: r.descricao,
+          valor, variavel, forma: r.forma ?? "conta", contaId: r.conta_id ?? null,
+        },
       };
     });
 }
@@ -123,8 +173,12 @@ export function itensDividas(
     .flatMap((d) => meses
       .map((m) => ({ m, vencimento: diaNoMes(m, d.dia_vencimento!) }))
       .filter(({ m, vencimento }) => vencimento > d.data_inicio.slice(0, 10) && !pagas.has(`${d.id}|${mesDe(m)}`))
-      .map(({ vencimento }) => ({
+      .map(({ m, vencimento }) => ({
         tipo: "divida" as const, id: d.id, nome: d.credor, vencimento,
         valor: numero(d.parcela_combinada), href: "/dividas",
+        confirmacao: {
+          alvo: "divida" as const, id: d.id, competencia: `${mesDe(m)}-01`, descricao: `Pagamento ${d.credor}`,
+          valor: numero(d.parcela_combinada), variavel: false, forma: "conta" as const, contaId: null,
+        },
       })));
 }

@@ -1,5 +1,6 @@
 import { Etiqueta, Expansivel } from "@/components/ui";
-import { FormularioExclusao, FormularioPagamento, FormularioReajuste, FormularioRecorrencia, FormularioRemocao } from "@/components/recorrencias";
+import { BotaoDesfazerNaoCobrada, FormularioExclusao, FormularioPagamento, FormularioReajuste, FormularioRecorrencia, FormularioRemocao } from "@/components/recorrencias";
+import { desfazerNaoCobrada } from "@/lib/acoes-confirmar";
 import { excluirRecorrencia, pagarRecorrencia, reajustarRecorrencia, removerRecorrencia } from "@/lib/acoes-recorrencias";
 import { opcoesCategoria, opcoesConta, ROTULO_SITUACAO, type Opcao } from "@/lib/cadastros";
 import { getCartoes, getCategorias, getContas, getMembros, getUsuario, type RecorrenciaMes } from "@/lib/dados";
@@ -44,6 +45,7 @@ export async function carregarContexto(casaId: string, competencia: string, tipo
 export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto }) {
   const receita = r.tipo === "receita";
   const feita = r.situacao === "paga" || r.situacao === "recebida";
+  const naoCobrada = r.situacao === "nao_cobrada"; // "Não foi cobrada este mês" (Para confirmar)
   const fixa = r.natureza === "fixa";
   const avulsa = r.natureza === "avulsa";
   const variavel = r.natureza === "variavel";
@@ -82,7 +84,10 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
       </div>
 
       {!(feita && avulsa) && <div className="flex flex-wrap items-start gap-2">
-        {!feita && (
+        {naoCobrada && (
+          <BotaoDesfazerNaoCobrada acao={desfazerNaoCobrada.bind(null, "conta", r.recorrencia_id, ctx.competencia)} />
+        )}
+        {!feita && !naoCobrada && (
           <Expansivel rotulo={receita ? "Receber" : "Pagar"} destaque>
             <FormularioPagamento
               acao={pagarRecorrencia.bind(null, r.recorrencia_id, ctx.competencia)}
@@ -137,6 +142,11 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
           </Expansivel>
         )}
       </div>}
+      {naoCobrada && (
+        <p className="text-xs text-zinc-500">
+          Marcada como não cobrada: fora do planejado, dos avisos e do disponível deste mês. Se ela vier, desfaça e pague.
+        </p>
+      )}
       {feita && (
         <p className="text-xs text-zinc-500">
           {receita ? "Recebida" : "Paga"}. Para corrigir o valor, a data ou a conta, cancele {r.forma === "cartao" ? "a compra no cartão" : "o lançamento em Lançamentos"} e {receita ? "receba" : "pague"} de novo.

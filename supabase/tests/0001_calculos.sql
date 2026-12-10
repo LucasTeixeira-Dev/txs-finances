@@ -763,3 +763,65 @@ select bloqueia('renda variável continua sem valor', format('insert into recorr
 select bloqueia('fixa continua exigindo valor', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, forma, inicio_mes)
   values (%L, %L, %L, %L, %L, 5, %L, %L)', :'casa2', 'Internet', 'despesa', 'fixa', :'c_pet', 'conta', '2027-01-01'));
 reset role;
+
+\echo '=== Para confirmar: não foi cobrada este mês e lembrar amanhã (migration confirmar_pagamentos)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+-- IPVA (avulsa, 1.200, vence 20/12, conta PJ) segue pendente em dez/26; hoje é 15/12
+select fixas_pendentes_mes as fxp0, disponivel_para_gastar as disp1, dividas_planejadas_pendentes as dvp0 from fn_posicao(:'casa2') \gset
+select fixas_pendentes as rfp0 from fn_resumo_mes(:'casa2', '2026-12-01') \gset
+insert into ajustes_mes (casa_id, recorrencia_id, competencia, lembrar_em) values (:'casa2', :'r_ipva', '2026-12-01', '2026-12-16') returning id as aj_ipva \gset
+select ok('lembrar amanhã não muda nenhum cálculo (continua pendente, 1.200)',
+  (select situacao || '/' || valor_referencia from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva'), 'pendente/1200.00');
+update ajustes_mes set nao_cobrada = true where id = :'aj_ipva';
+select ok('não cobrada: situação própria e sem valor de referência',
+  (select situacao || '/' || coalesce(valor_referencia::text, 'nulo') from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva'), 'nao_cobrada/nulo');
+select ok('... sai do planejado da categoria (Impostos dez/26)',
+  coalesce((select planejado from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'c_imp'), 0), 0::numeric);
+select ok('... sai das contas pendentes do resumo', (select fixas_pendentes from fn_resumo_mes(:'casa2', '2026-12-01')), :'rfp0'::numeric - 1200);
+select ok('... e do disponível para gastar (sobe 1.200)', (select (fixas_pendentes_mes - :'fxp0'::numeric) || '/' || (disponivel_para_gastar - :'disp1'::numeric)
+  from fn_posicao(:'casa2')), '-1200.00/1200.00');
+select ok('não cobrada só vale para aquele mês', (select count(*) from fn_recorrencias_mes(:'casa2', '2027-01-01') where situacao = 'nao_cobrada'), 0::bigint);
+update ajustes_mes set nao_cobrada = false where id = :'aj_ipva';
+select ok('desfazer: volta a pendente e ao disponível', (select situacao from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva')
+  || '/' || (select disponivel_para_gastar - :'disp1'::numeric from fn_posicao(:'casa2')), 'pendente/0.00');
+update ajustes_mes set nao_cobrada = true where id = :'aj_ipva';
+insert into lancamentos (casa_id, tipo, descricao, valor, data, competencia, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa2', 'despesa', 'IPVA', 1200, '2026-12-15', '2026-12-01', :'cj2', :'c_imp', :'r_ipva');
+select ok('marcada como não cobrada e paga mesmo assim: vale o pagamento',
+  (select situacao || '/' || valor_realizado from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva'), 'paga/1200.00');
+
+-- Parcela de dívida não cobrada: sai do bloco Dívidas do mês (até o valor digitado no Planejamento)
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, parcela_combinada, dia_vencimento)
+values (:'casa2', 'Empréstimo do tio', 'pessoa', 1000, '2026-10-01', 200, 20) returning id as d_tio \gset
+insert into orcamento_itens (casa_id, competencia, alvo, divida_id, valor_planejado) values (:'casa2', '2026-12-01', 'divida', :'d_tio', 250);
+select ok('dívida planejada no mês: 250 (digitado)', (select planejado from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'d_tio'), 250.00);
+select dividas_planejadas_pendentes as dvp1 from fn_posicao(:'casa2') \gset
+insert into ajustes_mes (casa_id, divida_id, competencia, nao_cobrada) values (:'casa2', :'d_tio', '2026-12-01', true);
+select ok('parcela não cobrada: sai do planejado de dívidas do mês', (select count(*) from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'d_tio'), 0::bigint);
+select ok('... e do disponível (dívidas planejadas pendentes caem 250)', (select dividas_planejadas_pendentes from fn_posicao(:'casa2')), :'dvp1'::numeric - 250);
+select ok('... no mês seguinte volta a parcela combinada (200)', (select planejado from fn_orcamento_mes(:'casa2', '2027-01-01') where ref_id = :'d_tio'), 200.00);
+
+select bloqueia('renda não pode ser marcada como não cobrada', format('insert into ajustes_mes (casa_id, recorrencia_id, competencia, nao_cobrada) values (%L, %L, %L, true)',
+  :'casa2', :'r_com', '2026-12-01'));
+select bloqueia('ajuste sem conta nem dívida', format('insert into ajustes_mes (casa_id, competencia, nao_cobrada) values (%L, %L, true)', :'casa2', '2026-12-01'));
+select bloqueia('ajuste com conta e dívida ao mesmo tempo', format('insert into ajustes_mes (casa_id, recorrencia_id, divida_id, competencia) values (%L, %L, %L, %L)',
+  :'casa2', :'f_net', :'d_tio', '2026-12-01'));
+select bloqueia('dois ajustes da mesma conta no mesmo mês', format('insert into ajustes_mes (casa_id, recorrencia_id, competencia) values (%L, %L, %L)',
+  :'casa2', :'r_ipva', '2026-12-01'));
+select bloqueia('mês precisa ser o dia 1', format('insert into ajustes_mes (casa_id, recorrencia_id, competencia) values (%L, %L, %L)',
+  :'casa2', :'f_net', '2026-12-15'));
+-- Conta excluída leva os ajustes junto
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, conta_id, inicio_mes, fim_mes)
+values (:'casa2', 'Taxa avulsa', 'despesa', 'avulsa', :'c_imp', 50, 28, :'cj2', '2026-12-01', '2026-12-01') returning id as r_taxa \gset
+insert into ajustes_mes (casa_id, recorrencia_id, competencia, nao_cobrada) values (:'casa2', :'r_taxa', '2026-12-01', true);
+delete from recorrencias where id = :'r_taxa';
+select ok('excluir a conta apaga os ajustes dela', (select count(*) from ajustes_mes where recorrencia_id = :'r_taxa'), 0::bigint);
+
+select set_config('request.jwt.claim.sub', :'B', false) \g /dev/null
+select ok('Ana (membro) vê os ajustes da carteira', (select count(*) from ajustes_mes where casa_id = :'casa2'), 2::bigint);
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso não vê ajustes (RLS)', (select count(*) from ajustes_mes), 0::bigint);
+select bloqueia('intruso não marca conta de outra carteira', format('insert into ajustes_mes (casa_id, recorrencia_id, competencia, nao_cobrada) values (%L, %L, %L, true)',
+  :'casa2', :'f_net', '2027-01-01'));
+reset role;

@@ -96,10 +96,13 @@ export async function pagarDivida(dividaId: string, descricaoPadrao: string, _es
   if ((await contasLivres(casa.id, [d.conta_id])).has(d.conta_id)) {
     return { erro: "A dívida é paga por uma conta do pote, não pela conta livre.", valores };
   }
+  // Confirmar a parcela pelo aviso manda o mês dela (paga em outro mês, continua sendo a parcela daquele mês)
+  const competencia = opcional(formData, "competencia");
+  if (competencia !== null && !/^\d{4}-\d{2}-01$/.test(competencia)) return { erro: "Mês inválido.", valores };
   const supabase = await createClient();
   const { error } = await supabase.from("lancamentos").insert({
     casa_id: casa.id, tipo: "pagamento_divida", descricao: d.descricao, valor: d.valor, data: d.data,
-    conta_origem_id: d.conta_id, divida_id: dividaId,
+    conta_origem_id: d.conta_id, divida_id: dividaId, ...(competencia ? { competencia } : {}),
   });
   if (error) return { erro: mensagemErro(error, ""), valores };
   atualizarTelas();

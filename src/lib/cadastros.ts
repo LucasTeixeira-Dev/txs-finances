@@ -31,7 +31,9 @@ export const TIPOS_RECORRENCIA = [
   { valor: "avulsa", rotulo: "Avulsa", grupo: "Avulsas", explica: "acontece uma vez só" },
 ] as const;
 
-export const ROTULO_SITUACAO = { paga: "Paga", recebida: "Recebida", pendente: "Pendente", atrasada: "Atrasada" } as const;
+export const ROTULO_SITUACAO = {
+  paga: "Paga", recebida: "Recebida", pendente: "Pendente", atrasada: "Atrasada", nao_cobrada: "Não cobrada este mês",
+} as const;
 
 export type Opcao = { valor: string; rotulo: string };
 

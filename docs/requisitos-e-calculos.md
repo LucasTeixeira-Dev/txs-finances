@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.10)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.11)
 
 > Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 10/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (278 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (299 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -13,7 +13,8 @@
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
 - v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`). Contas e cartões aparecem separados por titular. Menu com 8 itens: **Dívidas** e **Metas** viram itens próprios (e dois cards no Início). Na aba Cartões, as compras da fatura ficam no pop-up **Ver compras**.
 - v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`). **Guardar numa meta** leva o dinheiro para a conta da meta (ou só o marca, se a meta fica na mesma conta ou não tem conta): o dinheiro continua nas contas e sai do disponível uma vez só (C10/C19). Botões lado a lado, Pagar fatura num pop-up e sem "Informar valor do banco". Ajuda e Primeiros passos reescritos.
-- v0.10: a **conta variável a pagar** (luz, água) passa a ter **valor planejado**: ele entra no planejado da categoria, nas pendências e no disponível; ao pagar, digita-se o **valor real pago** e a tela mostra a diferença. O planejado muda por "Novo valor a partir de…". As variáveis antigas, sem planejado, continuam pelo último valor pago até alguém informar um em Editar. A renda variável segue sem valor (migration `variavel_com_planejado`).
+- v0.10: a **conta variável a pagar** (luz, água) passa a ter **valor planejado**: ele entra no planejado da categoria, nas pendências e no disponível; ao pagar, digita-se o **valor real pago** e a tela mostra a diferença. O planejado muda por "Novo valor a partir de…". As variáveis antigas, sem planejado, continuam pelo último valor pago até alguém informar um em Editar. A renda variável segue sem valor (migration `variavel_com_planejado`). Conta paga fica travada no mês (sem Editar, Novo valor e Excluir): para corrigir, cancela-se o lançamento.
+- v0.11: **Para confirmar** (RF27a). No dia do vencimento, a conta a pagar ou a parcela de dívida não paga vai para o topo do Início e da página do sino com **Confirmar pagamento** (data de hoje; vencida, a data é informada) e **Não confirmar**: "Não foi cobrada este mês" (sai do mês, do planejado e do disponível) ou "Lembrar amanhã". Os avisos de "vence amanhã" também podem ser confirmados. Tabela `ajustes_mes` e situação **não cobrada** (C14) (migration `confirmar_pagamentos`).
 
 ---
 
@@ -133,7 +134,10 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 
 ### Auditoria
 - **RF26** Toda inclusão, alteração e exclusão grava quem, quando, o antes e o depois. A tela **Configurações → Histórico** mostra isso por mês, em frases (ex.: "Ana alterou o lançamento "Mercado" · valor: R$ 100,00 → R$ 120,00"), com filtro por pessoa e por tipo de cadastro. O que o sistema faz sozinho (a fatura criada pela compra) e alterações sem campo visível ficam de fora.
-- **RF27** **Avisos de vencimento** dentro da plataforma (sem notificação no celular): sino no menu com o número de avisos, card no Início e a página `/avisos`. Entram contas a pagar (fixas, variáveis e avulsas) não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento no mês, de 30 dias atrás até daqui 5 dias. Frases: "Sua conta Aluguel vence daqui 5 dias", "Sua fatura Nubank vence amanhã", "vence hoje", "venceu há 2 dias". Calculado na hora; nada é guardado, e pagar faz o aviso sumir.
+- **RF27** **Avisos de vencimento** dentro da plataforma (sem notificação no celular): sino no menu com o número de avisos, card no Início e a página `/avisos`. Entram contas a pagar (fixas, variáveis e avulsas) não pagas, faturas com valor em aberto e dívidas com dia de vencimento sem pagamento no mês, de 30 dias atrás até daqui 5 dias. Frases: "Sua conta Aluguel vence daqui 5 dias", "Sua fatura Nubank vence amanhã", "vence hoje", "venceu há 2 dias". Calculado na hora; pagar faz o aviso sumir.
+- **RF27a** **Para confirmar**: conta a pagar (fixa, variável ou avulsa; na conta ou no cartão) ou parcela de dívida que venceu ou vence hoje, sem pagamento, aparece no topo do Início e da página `/avisos`. Os avisos dos próximos dias também têm os botões.
+  - **Confirmar pagamento**: data de pagamento = **hoje** (o vencimento não muda). Fixa ou avulsa com valor e conta cadastrada (ou no cartão) e ainda não vencida: **1 clique** (no cartão, compra 1×). Variável: pede o **valor real pago** (vem o planejado). Sem conta cadastrada ou parcela de dívida: pede a conta (a parcela vem preenchida e conta para o mês dela). **Já vencida**: pede também a data do pagamento, preenchida com hoje.
+  - **Não confirmar** → **Não foi cobrada este mês**: a conta ou parcela sai daquele mês, dos avisos, do planejado e do disponível (C14/C16/C17/C19); na conta, dá para desfazer em Contas do mês. Pagar mesmo assim continua valendo. → **Lembrar amanhã**: o aviso some até o dia seguinte, para a carteira toda; nenhum cálculo muda.
 
 ---
 
@@ -257,7 +261,7 @@ Total, quanto foi pela conta e quanto foi pelo cartão. Exemplo, Supermercado de
 - Aparece no mês M se início ≤ M e (sem fim ou fim ≥ M). A avulsa tem início = fim: aparece só no mês dela.
 - Vencimento = dia de vencimento em M (C01).
 - Realizado = lançamento efetivado (ou compra no cartão) vinculado à recorrência naquele mês.
-- Situação: **paga/recebida** se houver realizado; **atrasada** se hoje > vencimento; senão **pendente**.
+- Situação: **paga/recebida** se houver realizado; **não cobrada** se marcada como "Não foi cobrada este mês" (RF27a), com valor de referência nulo e fora do planejado e das pendências; **atrasada** se hoje > vencimento; senão **pendente**.
 - Diferença = realizado − previsto (fixas, avulsas e variáveis a pagar com planejado).
 - **Valor de referência** = previsto/planejado; sem ele (variável antiga ou renda variável), o último valor.
 - **Último valor** = o que foi pago no mês mais recente antes de M. Na variável sem planejado, ele é a **referência** usada nas estimativas.
@@ -282,7 +286,7 @@ Exemplo, jan/27: Salário Ana e Salário Leo **pendentes** (fixas) + Vendas ML R
 |---|---|---|
 | Receitas (por categoria) | Σ valor das rendas fixas e avulsas a receber da categoria + Σ do que já entrou sem valor previsto (lançado à mão ou renda variável recebida) | receitas efetivadas |
 | Consumo (por categoria) | Σ contas fixas, avulsas e variáveis a pagar (pelo planejado) da categoria | consumo C11 |
-| Dívidas | parcela combinada (limitada ao saldo) | pagamentos no mês |
+| Dívidas | parcela combinada (limitada ao saldo); a parcela marcada como não cobrada no mês fica de fora (inclusive o valor digitado) | pagamentos no mês |
 | Metas | — | aportes − resgates |
 | Dinheiro livre (por membro) | — | transferências para a conta livre − devoluções |
 
@@ -471,6 +475,7 @@ erDiagram
 | `dividas`, `movimentos_divida`, `metas` | Dívidas e objetivos |
 | `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa) |
 | `orcamento_itens` | Planejado manual |
+| `ajustes_mes` | Por conta a pagar ou dívida e mês: `nao_cobrada` ("Não foi cobrada este mês") e `lembrar_em` ("Lembrar amanhã"). Só despesas; RLS por carteira |
 | `audit_log` | Histórico |
 | Views | `vw_saldo_contas`, `vw_parcelas`, `vw_faturas`, `vw_limite_cartoes`, `vw_saldo_dividas`, `vw_saldo_metas`, `vw_consumo_itens`, `vw_gastos_categoria`, `vw_cartao_pessoa`, `vw_caixa_mensal` |
 | Funções do mês (rpc) | `fn_recorrencias_mes`, `fn_entradas_mes`, `fn_gastos_mes`, `fn_gastos_itens`, `fn_orcamento_mes`, `fn_resumo_mes`, `fn_indicadores`, `fn_posicao` |
@@ -489,7 +494,8 @@ O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calcu
   - membro tentando trocar a cor;
   - "quem usa" numa conta fixa paga na conta;
   - receita marcada como fixa sem vir de uma renda fixa cadastrada;
-  - avulsa sem valor ou valendo mais de um mês; renda variável com valor; fixa sem valor; reajuste de renda variável ou de avulsa.
+  - avulsa sem valor ou valendo mais de um mês; renda variável com valor; fixa sem valor; reajuste de renda variável ou de avulsa;
+  - renda marcada como não cobrada; ajuste sem conta nem dívida (ou com as duas); dois ajustes do mesmo item no mesmo mês.
 - Além disso: um usuário de fora não vê nenhum dado, nem nas funções de cálculo e exportação.
 
 ---

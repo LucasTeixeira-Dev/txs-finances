@@ -260,6 +260,18 @@ export function FormularioRemocao({ acao: acaoServidor, mesPadrao, dica }: { aca
   );
 }
 
+// ---------------------------------------------------------------- desfazer "Não foi cobrada este mês"
+
+export function BotaoDesfazerNaoCobrada({ acao: acaoServidor }: { acao: () => Promise<EstadoForm> }) {
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(() => acaoServidor(), undefined);
+  return (
+    <form action={acao} className="flex flex-col gap-2">
+      <Botao type="submit" variante="secundario" disabled={pendente} className="self-start">{pendente ? "Desfazendo…" : "Desfazer \"não cobrada\""}</Botao>
+      {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
+    </form>
+  );
+}
+
 // ---------------------------------------------------------------- excluir (avulsa)
 
 export function FormularioExclusao({ acao: acaoServidor, dica }: { acao: Acao; dica: string }) {

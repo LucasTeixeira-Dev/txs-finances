@@ -1,6 +1,8 @@
 import "server-only";
 import type { ResumoPeriodoLinha } from "@/lib/graficos-dados";
-import { itensContas, itensDividas, itensFaturas, montarAvisos, DIAS_ANTES, DIAS_ATRASO, type Aviso } from "@/lib/avisos";
+import {
+  aplicarAjustes, itensContas, itensDividas, itensFaturas, montarAvisos, DIAS_ANTES, DIAS_ATRASO, type AjusteMes, type Aviso,
+} from "@/lib/avisos";
 import type { RegistroAuditoria } from "@/lib/historico";
 import type { Contagens } from "@/lib/primeiros-passos";
 import { cookies } from "next/headers";
@@ -284,7 +286,8 @@ export type RecorrenciaMes = {
   categoria_id: string; forma: "conta" | "cartao"; conta_id: string | null; cartao_id: string | null;
   responsavel_id: string | null; valor_previsto: Numero; ultimo_valor: Numero; ultimo_mes: string | null;
   valor_referencia: Numero; vencimento: string; valor_realizado: Numero; diferenca: Numero;
-  situacao: "paga" | "recebida" | "pendente" | "atrasada";
+  /** nao_cobrada: marcada como "Não foi cobrada este mês" (Para confirmar) e sem pagamento */
+  situacao: "paga" | "recebida" | "pendente" | "atrasada" | "nao_cobrada";
   /** dados do cadastro (para editar, reajustar e remover) */
   cadastro: Recorrencia;
 };
@@ -617,7 +620,7 @@ export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Avi
   const meses = [somarMeses(atual, -1), atual, somarMeses(atual, 1)];
   const de = somarDiasISO(hoje, -DIAS_ATRASO), ate = somarDiasISO(hoje, DIAS_ANTES);
 
-  const [contas, faturas, dividas, saldos, pagamentos] = await Promise.all([
+  const [contas, faturas, dividas, saldos, pagamentos, ajustes] = await Promise.all([
     Promise.all(meses.map((m) => supabase.rpc("fn_recorrencias_mes", { p_casa: casaId, p_mes: m }))),
     supabase.from("vw_faturas").select("id, cartao, competencia, data_vencimento, falta_pagar")
       .eq("casa_id", casaId).gte("data_vencimento", de).lte("data_vencimento", ate).gt("falta_pagar", 0),
@@ -627,13 +630,15 @@ export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Avi
     supabase.from("lancamentos").select("divida_id, competencia")
       .eq("casa_id", casaId).eq("tipo", "pagamento_divida").eq("status", "efetivado")
       .gte("competencia", meses[0]).lte("competencia", meses[2]),
+    supabase.from("ajustes_mes").select("recorrencia_id, divida_id, competencia, nao_cobrada, lembrar_em")
+      .eq("casa_id", casaId).gte("competencia", meses[0]).lte("competencia", meses[2]),
   ]);
-  if (contas.some((c) => c.error) || faturas.error || dividas.error || saldos.error || pagamentos.error) {
+  if (contas.some((c) => c.error) || faturas.error || dividas.error || saldos.error || pagamentos.error || ajustes.error) {
     throw new Error("Não foi possível carregar os avisos de vencimento.");
   }
 
   const quitada = new Map(((saldos.data ?? []) as { id: string; quitada: boolean }[]).map((d) => [d.id, d.quitada]));
-  return montarAvisos([
+  return montarAvisos(aplicarAjustes([
     ...itensContas(contas.flatMap((c) => (c.data ?? []) as Parameters<typeof itensContas>[0])),
     ...itensFaturas((faturas.data ?? []) as Parameters<typeof itensFaturas>[0]),
     ...itensDividas(
@@ -642,7 +647,7 @@ export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Avi
       (pagamentos.data ?? []) as { divida_id: string; competencia: string }[],
       meses,
     ),
-  ], hoje);
+  ], (ajustes.data ?? []) as AjusteMes[], hoje), hoje);
 });
 
 function somarDiasISO(data: string, n: number): string {

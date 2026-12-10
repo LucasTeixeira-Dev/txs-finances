@@ -18,7 +18,8 @@ type Props = {
 
 const soma = (itens: RecorrenciaMes[], valor: (r: RecorrenciaMes) => string | number | null) =>
   itens.reduce((t, r) => t + (num(valor(r)) ?? 0), 0);
-const feita = (r: RecorrenciaMes) => r.situacao === "paga" || r.situacao === "recebida";
+// Não cobrada também sai das abertas: não falta pagar nada dela neste mês
+const feita = (r: RecorrenciaMes) => r.situacao === "paga" || r.situacao === "recebida" || r.situacao === "nao_cobrada";
 
 /**
  * Contas do mês › A receber (receitas) ou A pagar (despesas): totais, as contas do mês agrupadas em
