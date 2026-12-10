@@ -219,7 +219,8 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
 
   if (quer("dividas")) {
     const posicao = await supabase.from("vw_saldo_dividas")
-      .select("credor, valor_original, acrescimos, total_pago, saldo, pct_quitado, parcela_combinada, meses_com_juros").eq("casa_id", casaId).order("credor");
+      .select("credor, valor_original, valor_acordo, economia, acrescimos, total_pago, saldo, pct_quitado, parcela_combinada, num_parcelas, parcelas_pagas, parcelas_faltam")
+      .eq("casa_id", casaId).order("credor");
     erro(posicao);
     secoes.push({
       id: "dividas", titulo: "Dívidas",
@@ -228,18 +229,23 @@ export async function montarExportacao(casaId: string, de: string, ate: string, 
         {
           subtitulo: "Posição atual",
           linhas: (posicao.data ?? []).map((d) => ({
-            credor: d.credor, valor_original: n(d.valor_original), acrescimos: n(d.acrescimos), total_pago: n(d.total_pago),
-            saldo: n(d.saldo), pct_quitado: n(d.pct_quitado), parcela_combinada: n(d.parcela_combinada), meses_com_juros: d.meses_com_juros,
+            credor: d.credor, valor_original: n(d.valor_original), valor_acordo: n(d.valor_acordo), economia: n(d.economia),
+            acrescimos: n(d.acrescimos), total_pago: n(d.total_pago), saldo: n(d.saldo), pct_quitado: n(d.pct_quitado),
+            parcela_combinada: n(d.parcela_combinada), num_parcelas: d.num_parcelas, parcelas_pagas: d.parcelas_pagas, parcelas_faltam: d.parcelas_faltam,
           })),
           colunas: [
             { chave: "credor", rotulo: "Credor", tipo: "texto", largura: 20 },
             { chave: "valor_original", rotulo: "Original", tipo: "moeda" },
-            { chave: "acrescimos", rotulo: "Juros e acréscimos", tipo: "moeda" },
+            { chave: "valor_acordo", rotulo: "Acordo", tipo: "moeda" },
+            { chave: "economia", rotulo: "Economia", tipo: "moeda" },
+            { chave: "acrescimos", rotulo: "Acréscimos", tipo: "moeda" },
             { chave: "total_pago", rotulo: "Total pago", tipo: "moeda" },
             { chave: "saldo", rotulo: "Saldo", tipo: "moeda" },
             { chave: "pct_quitado", rotulo: "% quitado", tipo: "pct" },
             { chave: "parcela_combinada", rotulo: "Parcela", tipo: "moeda" },
-            { chave: "meses_com_juros", rotulo: "Meses restantes", tipo: "inteiro" },
+            { chave: "num_parcelas", rotulo: "Parcelas", tipo: "inteiro" },
+            { chave: "parcelas_pagas", rotulo: "Pagas", tipo: "inteiro" },
+            { chave: "parcelas_faltam", rotulo: "Faltam", tipo: "inteiro" },
           ],
         },
       ],

@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.11)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.12)
 
 > Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 10/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (299 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (320 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -15,6 +15,7 @@
 - v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`). **Guardar numa meta** leva o dinheiro para a conta da meta (ou só o marca, se a meta fica na mesma conta ou não tem conta): o dinheiro continua nas contas e sai do disponível uma vez só (C10/C19). Botões lado a lado, Pagar fatura num pop-up e sem "Informar valor do banco". Ajuda e Primeiros passos reescritos.
 - v0.10: a **conta variável a pagar** (luz, água) passa a ter **valor planejado**: ele entra no planejado da categoria, nas pendências e no disponível; ao pagar, digita-se o **valor real pago** e a tela mostra a diferença. O planejado muda por "Novo valor a partir de…". As variáveis antigas, sem planejado, continuam pelo último valor pago até alguém informar um em Editar. A renda variável segue sem valor (migration `variavel_com_planejado`). Conta paga fica travada no mês (sem Editar, Novo valor e Excluir): para corrigir, cancela-se o lançamento.
 - v0.11: **Para confirmar** (RF27a). No dia do vencimento, a conta a pagar ou a parcela de dívida não paga vai para o topo do Início e da página do sino com **Confirmar pagamento** (data de hoje; vencida, a data é informada) e **Não confirmar**: "Não foi cobrada este mês" (sai do mês, do planejado e do disponível) ou "Lembrar amanhã". Os avisos de "vence amanhã" também podem ser confirmados. Tabela `ajustes_mes` e situação **não cobrada** (C14) (migration `confirmar_pagamentos`).
+- v0.12: **dívidas por acordo e parcelas, sem juros** (RF19, RF19a, C09). Saem a taxa de juros, a estimativa de juros do mês, os prazos pela tabela Price e o alerta "parcela não cobre os juros". Entram valor original (obrigatório) e valor do acordo (opcional: com ele o saldo conta a partir do acordo e aparece a economia), número de parcelas, parcelas já pagas antes e a contagem "3 de 10 pagas · faltam 7". Pagar dívida também pela opção **Dívida** em Lançamentos, que sugere a próxima parcela; Lançamentos mostra Despesas e Dívidas pagas separadas. As dívidas que já tinham parcela ganham o número de parcelas pelo acordo ÷ parcela (migrations `dividas_acordo_parcelas` e `dividas_valor_acordo`). Parcela marcada como não cobrada tem Desfazer em Dívidas.
 
 ---
 
@@ -106,7 +107,8 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 - **RF18j** O "Planejado" é editado na própria aba (grava no orçamento do mês). O "Pago" nunca é digitado: vem sempre dos lançamentos.
 
 ### Dívidas, metas e orçamento
-- **RF19** Dívidas com juros (% a.m.) e parcela combinada opcionais; juros, acréscimos, descontos e pagamentos anteriores à plataforma.
+- **RF19** Dívidas por **acordo**: valor original (obrigatório), valor do acordo (opcional; com ele, o saldo conta a partir do acordo), número de parcelas (vazio = sem parcelas), valor da parcela (acordo, ou original, ÷ parcelas, editável), parcelas já pagas antes e dia de vencimento. A tela mostra "3 de 10 pagas · faltam 7", o % quitado e, com acordo menor que o original, quanto economizaram. Mudou o valor depois (novo acordo, multa, desconto)? Edita-se a dívida; não há mais registro avulso de acréscimo ou desconto (os antigos continuam no Histórico e contam no saldo). Sem juros.
+- **RF19a** Pagar dívida: em Dívidas ou em **Lançamentos › Novo lançamento › Dívida**. Escolhida a dívida, se ela é parcelada o valor vem com a próxima parcela ("parcela 5 de 10"); se não, a pessoa informa quanto pagou. Os totais do mês em Lançamentos mostram Receitas, Despesas e **Dívidas pagas** separados.
 - **RF20** Metas com valor-alvo, data-alvo e conta. Uma delas pode ser marcada como **reserva de emergência**.
 - **RF21a** ~~Previstos (caixinhas)~~: removido na v0.9.
 - **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
@@ -220,17 +222,21 @@ Exemplo, Inter dez: previsto = 100 − 50 = 50; banco informou 80, então valor 
 - **Disponível** = limite − usado. **% usado** = usado ÷ limite.
 - Exemplo, Nubank: 120 (dez) + 1.000 (TV, jan a out) = 1.120 usados → disponível **780** (58,9%).
 
-### C09 · Dívidas
+### C09 · Dívidas (por acordo e parcelas)
+Uma dívida tem o **valor original** (`valor_original`, obrigatório) e, se foi negociada, o **valor do acordo** (`valor_acordo`, opcional). O **valor devido** é o acordo ou, sem acordo, o original. Depois vêm em quantas parcelas (`num_parcelas`, vazio = sem parcelas), o valor da parcela (`parcela_combinada`; o app sugere devido ÷ parcelas) e quantas já foram pagas antes da plataforma (`parcelas_pagas_antes`). Sem juros (saíram na v0.12).
+
 | Campo | Fórmula |
 |---|---|
-| Saldo | original + juros + acréscimos − descontos − pagamentos anteriores − pagamentos pela plataforma (mínimo 0) |
-| % quitado | (pagamentos anteriores + descontos + pagamentos) ÷ (original + juros + acréscimos) |
-| Juros do mês (estimado) | saldo × taxa |
-| Meses sem juros | ⌈saldo ÷ parcela⌉ |
-| Meses com juros | ⌈−ln(1 − i·S/P) ÷ ln(1 + i)⌉ (tabela Price; i = taxa, S = saldo, P = parcela) |
-| Alerta | se P ≤ i·S, **a parcela não cobre os juros**: a dívida nunca acaba |
+| Valor devido | acordo, ou o original quando não há acordo |
+| Total pago | pagamentos pela plataforma + parcelas pagas antes × parcela + descontos + pagamentos anteriores avulsos |
+| Saldo | devido + acréscimos − total pago (mínimo 0) |
+| % quitado | total pago ÷ (devido + acréscimos) |
+| Parcelas pagas | quitada: todas; senão ⌊total pago ÷ parcela⌋, no máximo N − 1 (um pagamento que cobre 2 parcelas conta 2) |
+| Parcelas que faltam | N − parcelas pagas |
+| Próxima parcela | a parcela, sem passar do saldo; a última fecha o saldo (1.000 em 3 de 333,33: a 3ª é 333,34) |
+| Economia | original − acordo (só quando há acordo e ele é menor; acordo maior, como renegociação com taxa, não mostra economia) |
 
-Exemplo, IPVA: 3.205 − 205 (pago antes) − 500 = **2.500**; 22,0% quitado; juros de R$ 50/mês; 5 meses sem juros e **6 com juros**. Uma dívida de R$ 1.000 a 10% a.m. com parcela de R$ 80 dispara o alerta.
+Exemplo: devia 1.600 (original) e fechou acordo de 1.000 em 10 parcelas de 100, com 3 pagas antes. Saldo **700**, 30% quitado, **3 de 10 pagas, faltam 7**, economia de **600**. Pagando 200 pela plataforma: 5 de 10, saldo 500. As parcelas pagas antes não tiram dinheiro de conta nenhuma; os pagamentos pela plataforma saem da conta escolhida e **não são despesa** (nos Lançamentos, "Dívidas pagas" aparece separado de "Despesas").
 
 ### C10 · Metas
 | Campo | Fórmula |
@@ -472,7 +478,7 @@ erDiagram
 | `contas`, `categorias`, `cartoes` | Cadastros |
 | `recorrencias` | despesa → A pagar · receita → A receber; `natureza` fixa (com valor), variável (com valor planejado a pagar; sem valor a receber) ou avulsa (com valor, `inicio_mes` = `fim_mes`) |
 | `faturas`, `compras_cartao`, `parcelas_cartao` | Cartão (faturas e parcelas são derivadas); `compras_cartao.responsavel_id` = quem usou |
-| `dividas`, `movimentos_divida`, `metas` | Dívidas e objetivos |
+| `dividas`, `movimentos_divida`, `metas` | Dívidas (`valor_original` obrigatório, `valor_acordo` opcional, `num_parcelas`, `parcela_combinada`, `parcelas_pagas_antes`; tem parcelas ⇔ tem valor da parcela) e objetivos |
 | `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa) |
 | `orcamento_itens` | Planejado manual |
 | `ajustes_mes` | Por conta a pagar ou dívida e mês: `nao_cobrada` ("Não foi cobrada este mês") e `lembrar_em` ("Lembrar amanhã"). Só despesas; RLS por carteira |
@@ -486,7 +492,7 @@ erDiagram
 > Registro da primeira validação. Hoje o teste é `supabase/tests/0001_calculos.sql`, com 263 verificações, e cada migration nova traz o seu caso de teste.
 
 O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calculados à mão. **Todos passaram:**
-- Competência, parcelas, faturas, limite, saldos, dívidas (com e sem juros), metas, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais (com detalhe), consumo, uso do cartão por pessoa, orçamento, resumo, indicadores, posição e exportação (resumo do período e movimentos por grupo).
+- Competência, parcelas, faturas, limite, saldos, dívidas (acordo, parcelas pagas e que faltam, economia), metas, contas fixas e mensais, entrada mensal (fixa/variável/avulsa), gastos mensais (com detalhe), consumo, uso do cartão por pessoa, orçamento, resumo, indicadores, posição e exportação (resumo do período e movimentos por grupo).
 - **7 bloqueios** confirmados:
   - pagar a mesma conta fixa duas vezes no mês;
   - categoria de receita numa compra;

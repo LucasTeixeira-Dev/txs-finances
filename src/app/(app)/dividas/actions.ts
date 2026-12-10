@@ -24,10 +24,13 @@ const divida = z.object({
   credor: z.string().min(1, "Informe para quem é a dívida.").max(80, "Nome muito longo (máx. 80)."),
   tipo_credor: z.enum(["pessoa", "governo", "banco", "empresa", "outro"], "Escolha o tipo de credor."),
   descricao: z.string().max(200, "Descrição muito longa (máx. 200).").nullable(),
-  valor_original: z.number("Valor inválido. Use o formato 1.234,56.").positive("O valor precisa ser maior que zero."),
-  data_inicio: z.iso.date("Informe a data de início."),
-  taxa_juros_mensal: z.number("Taxa inválida. Ex.: 2,5").min(0, "A taxa não pode ser negativa.").max(100, "Taxa muito alta.").nullable(),
+  // Original obrigatório; com acordo, o saldo e as parcelas contam a partir dele
+  valor_original: z.number("Valor original inválido. Use o formato 1.234,56.").positive("O valor original precisa ser maior que zero."),
+  valor_acordo: z.number("Valor do acordo inválido. Use o formato 1.234,56.").positive("O valor do acordo precisa ser maior que zero.").nullable(),
+  data_inicio: z.iso.date("Informe a data do acordo."),
+  num_parcelas: z.number("Número de parcelas inválido.").int("Número de parcelas inválido.").min(1, "Mínimo 1 parcela.").max(600, "Máximo 600 parcelas.").nullable(),
   parcela_combinada: z.number("Parcela inválida. Use o formato 1.234,56.").positive("A parcela precisa ser maior que zero.").nullable(),
+  parcelas_pagas_antes: z.number("Parcelas já pagas inválido.").int("Parcelas já pagas inválido.").min(0, "Parcelas já pagas não pode ser negativo."),
   dia_vencimento: z.number().int().min(1, "Dia inválido.").max(31, "Dia inválido.").nullable(),
   prioridade: z.number().int().min(1, "Prioridade mínima é 1.").max(99, "Prioridade máxima é 99.").nullable(),
 });
@@ -41,14 +44,28 @@ export async function salvarDivida(_estado: EstadoForm, formData: FormData): Pro
     tipo_credor: formData.get("tipo_credor"),
     descricao: opcional(formData, "descricao"),
     valor_original: lerValorBR(texto(formData, "valor_original")) ?? Number.NaN,
+    valor_acordo: numeroOpcional(formData, "valor_acordo"),
     data_inicio: texto(formData, "data_inicio"),
-    taxa_juros_mensal: numeroOpcional(formData, "taxa_juros_mensal"),
+    num_parcelas: numeroOpcional(formData, "num_parcelas"),
     parcela_combinada: numeroOpcional(formData, "parcela_combinada"),
+    parcelas_pagas_antes: numeroOpcional(formData, "parcelas_pagas_antes") ?? 0,
     dia_vencimento: numeroOpcional(formData, "dia_vencimento"),
     prioridade: numeroOpcional(formData, "prioridade"),
   });
   if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
   const { id, ...registro } = dados.data;
+  // Sem número de parcelas = dívida sem parcelas (nem parcela, nem pagas antes)
+  if (registro.num_parcelas === null) {
+    if (registro.parcelas_pagas_antes > 0) return { erro: "Para informar parcelas já pagas, informe o número de parcelas.", valores };
+    registro.parcela_combinada = null;
+  } else {
+    // Parcela em branco: o acordo (ou, sem acordo, o original) dividido pelas parcelas
+    const devido = registro.valor_acordo ?? registro.valor_original;
+    registro.parcela_combinada ??= Math.round((devido / registro.num_parcelas) * 100) / 100;
+    if (registro.parcelas_pagas_antes > registro.num_parcelas) {
+      return { erro: "As parcelas já pagas não podem passar do número de parcelas.", valores };
+    }
+  }
 
   const supabase = await createClient();
   const { error } = id
@@ -109,32 +126,15 @@ export async function pagarDivida(dividaId: string, descricaoPadrao: string, _es
   return { ok: "Pagamento registrado!" };
 }
 
-// ---------------------------------------------------------------- juros, acréscimos, descontos, pagos antes
-
-const movimento = z.object({
-  tipo: z.enum(["juros", "acrescimo", "desconto", "pagamento_anterior"], "Escolha o tipo."),
-  valor: z.number("Valor inválido. Use o formato 1.234,56.").positive("O valor precisa ser maior que zero."),
-  data: z.iso.date("Informe a data."),
-  observacao: z.string().max(200, "Observação muito longa (máx. 200).").nullable(),
-});
-
-export async function registrarMovimento(dividaId: string, _estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
-  const casa = await getCasa(); // revalida a sessão aqui dentro
-  const valores = valoresDe(formData);
-  if (!z.uuid().safeParse(dividaId).success) return { erro: "Dívida inválida.", valores };
-  const dados = movimento.safeParse({
-    tipo: formData.get("tipo"),
-    valor: lerValorBR(texto(formData, "valor")) ?? Number.NaN,
-    data: texto(formData, "data"),
-    observacao: opcional(formData, "observacao"),
-  });
-  if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
-  const supabase = await createClient();
-  const { error } = await supabase.from("movimentos_divida").insert({ ...dados.data, casa_id: casa.id, divida_id: dividaId });
-  if (error) return { erro: mensagemErro(error, ""), valores };
-  atualizarTelas();
-  return { ok: "Registrado! O saldo foi recalculado." };
+/** Lançamentos › Novo lançamento › Dívida: a dívida vem escolhida no formulário. */
+export async function pagarDividaEscolhida(estado: EstadoForm, formData: FormData): Promise<EstadoForm> {
+  const dividaId = opcional(formData, "divida_id");
+  if (!dividaId || !z.uuid().safeParse(dividaId).success) return { erro: "Escolha a dívida.", valores: valoresDe(formData) };
+  return pagarDivida(dividaId, "Pagamento de dívida", estado, formData);
 }
+
+// ---------------------------------------------------------------- acréscimos e descontos antigos
+// Não se registram mais (a mudança de valor é feita em Editar); os que já existem podem ser excluídos no Histórico.
 
 export async function excluirMovimento(id: string): Promise<EstadoForm> {
   const casa = await getCasa(); // revalida a sessão aqui dentro

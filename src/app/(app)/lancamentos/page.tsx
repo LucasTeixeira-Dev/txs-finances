@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
-import { Card, Carregando, Etiqueta, Expansivel } from "@/components/ui";
+import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
 import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEITA } from "@/lib/cadastros";
-import { getCasa, getCategorias, getContas, getLancamentos, type Lancamento } from "@/lib/dados";
-import { brl, competenciaDe, dataBR, hojeISO, mesParam } from "@/lib/format";
+import { getCasa, getCategorias, getContas, getLancamentos, getSaldoDividas, type Lancamento } from "@/lib/dados";
+import { brl, competenciaDe, dataBR, hojeISO, mesParam, num } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 import { cancelarLancamento, excluirLancamento, reativarLancamento } from "./actions";
 import { FormularioLancamento, type OpcoesLancamento } from "./formulario";
@@ -46,10 +46,11 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
   const competencia = competenciaDe(params.mes);
   const filtro = typeof params.tipo === "string" && FILTRAVEIS.has(params.tipo) ? params.tipo : "";
   const casa = await getCasa();
-  const [lancamentos, contas, categorias] = await Promise.all([
+  const [lancamentos, contas, categorias, dividas] = await Promise.all([
     getLancamentos(casa.id, competencia),
     getContas(casa.id),
     getCategorias(casa.id),
+    getSaldoDividas(casa.id),
   ]);
   const hoje = hojeISO();
   const opcoes: OpcoesLancamento = {
@@ -57,7 +58,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
     contasComLivre: opcoesConta(contas, { comLivre: true }),
     categoriasDespesa: opcoesCategoria(categorias, "despesa"),
     categoriasReceita: opcoesCategoria(categorias, "receita"),
+    dividas: dividas.filter((d) => !d.quitada).map((d) => ({
+      valor: d.id, rotulo: d.credor, saldo: num(d.saldo) ?? 0, proxima: num(d.proxima_parcela),
+      parcela: d.num_parcelas !== null ? `${(d.parcelas_pagas ?? 0) + 1} de ${d.num_parcelas}` : null,
+    })),
   };
+  // Totais do mês (só os ativos): pagar dívida não é despesa, então aparece separado
+  const ativos = lancamentos.filter((l) => l.status === "efetivado");
+  const total = (tipo: Lancamento["tipo"]) => ativos.filter((l) => l.tipo === tipo).reduce((t, l) => t + (num(l.valor) ?? 0), 0);
   const nomeConta = new Map(contas.map((c) => [c.id, c.rotulo]));
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const lista = !filtro ? lancamentos
@@ -71,8 +79,17 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
       <SeletorMes caminho="/lancamentos" competencia={competencia} />
 
       <JanelaCadastro rotulo="Novo lançamento">
-        <FormularioLancamento opcoes={opcoes} hoje={hoje} />
+        <FormularioLancamento opcoes={opcoes} hoje={hoje} tipos={["despesa", "receita", "transferencia", "pagamento_divida"]} />
       </JanelaCadastro>
+
+      <Card titulo="Totais do mês">
+        <Linha rotulo="Receitas" valor={brl(total("receita"))} />
+        <Linha rotulo="Despesas" valor={brl(total("despesa"))} />
+        <Linha rotulo="Dívidas pagas" valor={brl(total("pagamento_divida"))} />
+        <p className="mt-2 text-xs text-zinc-500">
+          Só o que foi lançado aqui (sem os cancelados). Compras no cartão entram na fatura, em Cartões. Pagar dívida não é despesa: abate o saldo dela.
+        </p>
+      </Card>
 
 
       <Card titulo={`Lançamentos do mês (${lista.length})`}>

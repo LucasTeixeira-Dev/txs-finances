@@ -14,7 +14,7 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 - **"Regras de ouro" como constraints.** Pagar fatura ou dívida nunca conta como despesa. Cada tipo de lançamento exige os campos certos (`CHECK` por tipo). Uma conta a pagar ou a receber não pode ser paga ou recebida duas vezes no mesmo mês.
 - **Cartão de crédito de verdade.** A compra gera as parcelas e cada uma cai na fatura certa, pelo dia de fechamento e de vencimento. A última parcela absorve o arredondamento, e estornos são aceitos.
 - **Multiusuário seguro.** *Row Level Security* em todas as tabelas, além de **FKs compostas `(casa_id, id)`** que impedem referenciar dados de outra casa, mesmo com o id em mãos.
-- **Testado com valores conferidos à mão.** São 299 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 87 testes unitários (Vitest).
+- **Testado com valores conferidos à mão.** São 320 verificações em SQL (cálculos, bloqueios de regra e isolamento entre carteiras), mais 87 testes unitários (Vitest).
 - **Tempo real.** Quando uma pessoa lança algo, a tela da outra se atualiza sozinha (Supabase Realtime, respeitando o RLS).
 
 ## Funcionalidades (MVP)
@@ -26,7 +26,7 @@ Planilhas de casal costumam quebrar em três pontos: contam a compra no cartão 
 | Contas do mês | **A receber** e **A pagar**, cada conta **fixa** (mesmo valor), **variável** (valor muda) ou **avulsa** (uma vez só) |
 | Cartões | Faturas por titular, limite disponível e as compras ("x/N" na cor de quem usou) num pop-up |
 | Planejamento | Planejado × realizado do mês por categoria (Planejado · Pago · Cartão · Total) |
-| Dívidas | Saldo, % quitado e prazo de quitação com juros (Price) |
+| Dívidas | Acordo e parcelas: saldo, % quitado, "3 de 10 pagas · faltam 7" e quanto economizaram |
 | Metas | Metas e reserva de emergência, com o aporte mensal necessário |
 | Configurações | Membros, contas bancárias, cartões, categorias, histórico e **exportar** (xlsx ou pdf) |
 
@@ -94,7 +94,7 @@ npm run lint
 PGURL=postgresql://postgres@localhost:5432/postgres npm run test:db   # cálculos no PostgreSQL (precisa de psql)
 ```
 
-O `test:db` cria um banco temporário, aplica as migrations e confere cada cálculo contra o valor esperado (ex.: parcela 33,33 + 33,33 + 33,34; dívida com juros quitada em 6 meses; um usuário de fora não vê nada). As regras que **bloqueiam** algo usam `bloqueia()`, que falha o teste se o bloqueio não acontecer.
+O `test:db` cria um banco temporário, aplica as migrations e confere cada cálculo contra o valor esperado (ex.: parcela 33,33 + 33,33 + 33,34; dívida de 1.000 em 3 parcelas fechando em 333,34; um usuário de fora não vê nada). As regras que **bloqueiam** algo usam `bloqueia()`, que falha o teste se o bloqueio não acontecer.
 
 Sem `psql` instalado, dá para usar um PostgreSQL temporário no Docker:
 

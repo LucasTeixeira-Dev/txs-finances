@@ -188,7 +188,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/painel">["
                 <li key={d.id} className="flex items-start justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-2">
                     {d.credor} <Etiqueta>{pct(d.pct_quitado)} quitado</Etiqueta>
-                    {d.alerta_parcela_nao_cobre_juros && <Etiqueta>Parcela não cobre os juros</Etiqueta>}
+                    {d.num_parcelas !== null && <Etiqueta>{d.parcelas_pagas} de {d.num_parcelas} parcelas</Etiqueta>}
                   </span>
                   <span className="shrink-0 tabular-nums">saldo {brl(d.saldo)}</span>
                 </li>

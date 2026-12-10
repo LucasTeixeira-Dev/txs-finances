@@ -229,7 +229,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       const dividas = await getDividas(casa.id);
       return (
         <Passo
-          texto={<Explica oQue="Empréstimos, financiamentos, acordos e impostos atrasados, com o valor original e o que já foi pago antes do app." serve="Mostrar quanto falta, o % quitado e em quantos meses a dívida termina." aparece="Dívidas e Início. Sem dívidas? Ótimo, pule." />}
+          texto={<Explica oQue="Empréstimos, financiamentos, acordos e impostos atrasados: o valor original, o do acordo (se negociaram), em quantas parcelas e quantas já foram pagas antes do app." serve="Mostrar o saldo, o % quitado, quantas parcelas faltam e, com acordo, quanto vocês economizaram." aparece="Dívidas e Início. Sem dívidas? Ótimo, pule." />}
           itens={dividas.map((d) => ({ nome: d.credor }))}
           href="/dividas"
         >

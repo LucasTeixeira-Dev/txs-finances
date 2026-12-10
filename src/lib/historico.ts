@@ -59,7 +59,7 @@ export const TIPOS_HISTORICO = [
 const CAMPOS: Record<string, string> = {
   descricao: "descrição", nome: "nome", credor: "credor",
   valor: "valor", valor_total: "valor total", valor_previsto: "valor", valor_planejado: "planejado",
-  valor_informado: "valor do banco", valor_original: "valor original", valor_alvo: "valor alvo",
+  valor_informado: "valor do banco", valor_original: "valor original", valor_acordo: "valor do acordo", valor_alvo: "valor alvo",
   parcela_combinada: "parcela combinada", saldo_inicial: "saldo inicial", limite: "limite",
   data: "data", data_compra: "data da compra", data_saldo_inicial: "data do saldo inicial", data_inicio: "início",
   data_alvo: "data alvo", concluida_em: "concluída em",
@@ -90,7 +90,7 @@ const NO_NOME: Record<string, string[]> = {
   movimentos_divida: ["divida_id"],
 };
 
-const MOEDA = new Set(["valor", "valor_total", "valor_previsto", "valor_planejado", "valor_informado", "valor_original",
+const MOEDA = new Set(["valor", "valor_total", "valor_previsto", "valor_planejado", "valor_informado", "valor_original", "valor_acordo",
   "valor_alvo", "parcela_combinada", "saldo_inicial", "limite"]);
 const MES = new Set(["competencia", "primeira_competencia", "inicio_mes", "fim_mes"]);
 const DATA = new Set(["data", "data_compra", "data_saldo_inicial", "data_inicio", "data_alvo", "concluida_em"]);

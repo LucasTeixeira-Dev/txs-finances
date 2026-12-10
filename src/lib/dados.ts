@@ -442,13 +442,13 @@ export async function getResumoPeriodo(casaId: string, de: string, ate: string):
 
 // ---------------------------------------------------------------- dívidas e metas (etapa 5)
 
-/** C09 · vw_saldo_dividas */
+/** C09 · vw_saldo_dividas (valor_devido = acordo ou, sem acordo, original; sem parcelas: num_parcelas e parcela nulos) */
 export type SaldoDivida = {
   id: string; credor: string; tipo_credor: "pessoa" | "governo" | "banco" | "empresa" | "outro"; descricao: string | null;
-  valor_original: Numero; taxa_juros_mensal: Numero; parcela_combinada: Numero; prioridade: number | null;
+  valor_original: Numero; valor_acordo: Numero; valor_devido: Numero; num_parcelas: number | null; parcela_combinada: Numero;
+  parcelas_pagas_antes: number; dia_vencimento: number | null; prioridade: number | null;
   acrescimos: Numero; total_pago: Numero; saldo: Numero; quitada: boolean; pct_quitado: Numero;
-  juros_mes_estimado: Numero; meses_sem_juros: number | null; meses_com_juros: number | null;
-  alerta_parcela_nao_cobre_juros: boolean | null;
+  parcelas_pagas: number | null; parcelas_faltam: number | null; proxima_parcela: Numero; economia: Numero;
 };
 
 /** C10 · vw_saldo_metas */
@@ -461,7 +461,7 @@ export type SaldoMeta = {
 export async function getSaldoDividas(casaId: string): Promise<SaldoDivida[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("vw_saldo_dividas")
-    .select("id, credor, tipo_credor, descricao, valor_original, taxa_juros_mensal, parcela_combinada, prioridade, acrescimos, total_pago, saldo, quitada, pct_quitado, juros_mes_estimado, meses_sem_juros, meses_com_juros, alerta_parcela_nao_cobre_juros")
+    .select("id, credor, tipo_credor, descricao, valor_original, valor_acordo, valor_devido, num_parcelas, parcela_combinada, parcelas_pagas_antes, dia_vencimento, prioridade, acrescimos, total_pago, saldo, quitada, pct_quitado, parcelas_pagas, parcelas_faltam, proxima_parcela, economia")
     .eq("casa_id", casaId)
     .order("quitada").order("prioridade", { nullsFirst: false }).order("credor");
   if (error) throw new Error("Não foi possível carregar as dívidas.");
@@ -481,7 +481,8 @@ export async function getSaldoMetas(casaId: string): Promise<SaldoMeta[]> {
 /** Cadastro das dívidas (para editar). */
 export type Divida = {
   id: string; credor: string; tipo_credor: SaldoDivida["tipo_credor"]; descricao: string | null; valor_original: Numero;
-  data_inicio: string; taxa_juros_mensal: Numero; parcela_combinada: Numero; dia_vencimento: number | null; prioridade: number | null;
+  valor_acordo: Numero; data_inicio: string; num_parcelas: number | null; parcela_combinada: Numero;
+  parcelas_pagas_antes: number; dia_vencimento: number | null; prioridade: number | null;
 };
 
 /** Cadastro das metas (para editar). */
@@ -499,7 +500,7 @@ export type HistoricoDivida = {
 export async function getDividas(casaId: string): Promise<Divida[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("dividas")
-    .select("id, credor, tipo_credor, descricao, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada, dia_vencimento, prioridade")
+    .select("id, credor, tipo_credor, descricao, valor_original, valor_acordo, data_inicio, num_parcelas, parcela_combinada, parcelas_pagas_antes, dia_vencimento, prioridade")
     .eq("casa_id", casaId);
   if (error) throw new Error("Não foi possível carregar as dívidas.");
   return (data ?? []) as Divida[];
@@ -512,6 +513,15 @@ export async function getMetas(casaId: string): Promise<Meta[]> {
     .eq("casa_id", casaId);
   if (error) throw new Error("Não foi possível carregar as metas.");
   return (data ?? []) as Meta[];
+}
+
+/** Dívidas com a parcela do mês marcada como "Não foi cobrada este mês" (Para confirmar). */
+export async function getDividasNaoCobradas(casaId: string, competencia: string): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("ajustes_mes").select("divida_id")
+    .eq("casa_id", casaId).eq("competencia", competencia).eq("nao_cobrada", true).not("divida_id", "is", null);
+  if (error) throw new Error("Não foi possível carregar as parcelas não cobradas.");
+  return new Set((data ?? []).map((a) => a.divida_id as string));
 }
 
 export async function getHistoricoDividas(casaId: string): Promise<HistoricoDivida[]> {
@@ -626,7 +636,7 @@ export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Avi
       .eq("casa_id", casaId).gte("data_vencimento", de).lte("data_vencimento", ate).gt("falta_pagar", 0),
     supabase.from("dividas").select("id, credor, dia_vencimento, data_inicio, parcela_combinada")
       .eq("casa_id", casaId).not("dia_vencimento", "is", null),
-    supabase.from("vw_saldo_dividas").select("id, quitada").eq("casa_id", casaId),
+    supabase.from("vw_saldo_dividas").select("id, quitada, proxima_parcela").eq("casa_id", casaId),
     supabase.from("lancamentos").select("divida_id, competencia")
       .eq("casa_id", casaId).eq("tipo", "pagamento_divida").eq("status", "efetivado")
       .gte("competencia", meses[0]).lte("competencia", meses[2]),
@@ -637,13 +647,14 @@ export const getAvisos = cache(async (casaId: string, hoje: string): Promise<Avi
     throw new Error("Não foi possível carregar os avisos de vencimento.");
   }
 
-  const quitada = new Map(((saldos.data ?? []) as { id: string; quitada: boolean }[]).map((d) => [d.id, d.quitada]));
+  const saldoDe = new Map(((saldos.data ?? []) as { id: string; quitada: boolean; proxima_parcela: Numero }[]).map((d) => [d.id, d]));
   return montarAvisos(aplicarAjustes([
     ...itensContas(contas.flatMap((c) => (c.data ?? []) as Parameters<typeof itensContas>[0])),
     ...itensFaturas((faturas.data ?? []) as Parameters<typeof itensFaturas>[0]),
     ...itensDividas(
       ((dividas.data ?? []) as Omit<Parameters<typeof itensDividas>[0][number], "quitada">[])
-        .map((d) => ({ ...d, quitada: quitada.get(d.id) ?? false })),
+        // valor do aviso: a próxima parcela (sem passar do saldo; a última fecha o saldo)
+        .map((d) => ({ ...d, quitada: saldoDe.get(d.id)?.quitada ?? false, parcela_combinada: saldoDe.get(d.id)?.proxima_parcela ?? d.parcela_combinada })),
       (pagamentos.data ?? []) as { divida_id: string; competencia: string }[],
       meses,
     ),

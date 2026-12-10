@@ -164,14 +164,18 @@ export default function PaginaComoUsar() {
       <Secao n={6}>
         <ul className="flex flex-col gap-2">
           <Item><strong>O que é:</strong> empréstimo, financiamento, acordo ou imposto atrasado.</Item>
-          <Item><strong>Como cadastrar:</strong> em <Link href="/dividas" className={LINK}>Dívidas</Link>, informe o valor
-            original, quanto já pagou antes do app, os juros ao mês e a parcela combinada.</Item>
-          <Item><strong>Pagar:</strong> o dinheiro sai da conta e o saldo da dívida desce. Não conta como gasto, e sim como
-            pagamento de dívida. Juros, acréscimos e descontos negociados entram em &ldquo;Juros, acréscimo ou desconto&rdquo;.</Item>
-          <Item><strong>O que a tela mostra:</strong> quanto falta, o % quitado e <strong>em quantos meses termina</strong>, com e
-            sem juros.</Item>
-          <Item><strong>O alerta:</strong> &ldquo;<strong>parcela não cobre os juros</strong>&rdquo; quer dizer que, com essa
-            parcela, a dívida nunca acaba. Renegocie ou aumente o valor.</Item>
+          <Item><strong>Como cadastrar:</strong> em <Link href="/dividas" className={LINK}>Dívidas</Link>, informe o
+            <strong> valor original</strong> (quanto a dívida era), em quantas parcelas (vazio = sem parcelas), o valor da
+            parcela (vem do valor ÷ parcelas; troque se o boleto for outro) e quantas já pagou antes do app. Se negociaram,
+            informe também o <strong>valor do acordo</strong> (opcional): o saldo passa a contar a partir dele e a tela mostra
+            quanto vocês economizaram.</Item>
+          <Item><strong>Pagar:</strong> em Dívidas (&ldquo;Pagar&rdquo;) ou em Lançamentos › Novo lançamento ›
+            <strong> Dívida</strong>. Escolha a dívida: se ela é parcelada, o valor já vem com a próxima parcela (&ldquo;parcela 5
+            de 10&rdquo;); se não, informe quanto pagou. O dinheiro sai da conta e o saldo da dívida desce. Não conta como
+            despesa: nos Lançamentos, as dívidas pagas aparecem separadas das despesas.</Item>
+          <Item><strong>O que a tela mostra:</strong> o saldo, o % quitado, <strong>quantas parcelas foram pagas e quantas
+            faltam</strong> (um pagamento que cobriu 2 parcelas conta 2) e a economia do acordo. Se o valor mudar depois
+            (novo acordo, multa, desconto), use &ldquo;Editar&rdquo; na dívida.</Item>
         </ul>
       </Secao>
 

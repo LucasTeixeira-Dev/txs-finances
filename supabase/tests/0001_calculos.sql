@@ -106,14 +106,14 @@ insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id,
 values (:'casa', 'pagamento_fatura', 'Fatura Inter dez', 80, '2026-12-12', :'cj', :'fat_inter_dez');
 
 -- ---------------------------------------------------------------- dívidas
-insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada)
-values (:'casa', 'IPVA', 'governo', 3205, '2026-01-01', 2.0, 500) returning id as d_ipva \gset
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, num_parcelas, parcela_combinada)
+values (:'casa', 'IPVA', 'governo', 3205, '2026-01-01', 7, 500) returning id as d_ipva \gset
 insert into movimentos_divida (casa_id, divida_id, data, tipo, valor) values (:'casa', :'d_ipva', '2026-10-01', 'pagamento_anterior', 205);
 insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, divida_id)
 values (:'casa', 'pagamento_divida', 'IPVA', 500, '2026-12-10', :'cj', :'d_ipva');
 insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio) values (:'casa', 'Bosco', 'pessoa', 2660, '2026-01-01');
-insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, taxa_juros_mensal, parcela_combinada)
-values (:'casa', 'Loja', 'empresa', 1000, '2026-06-01', 10, 80);
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, num_parcelas, parcela_combinada)
+values (:'casa', 'Loja', 'empresa', 1000, '2026-06-01', 13, 80);
 
 -- ---------------------------------------------------------------- metas
 insert into metas (casa_id, nome, valor_alvo, data_alvo, conta_id, reserva_emergencia)
@@ -160,11 +160,11 @@ select ok('conta livre sem saldo', saldo, null::numeric) from vw_saldo_contas wh
 \echo '=== C09 dívidas'
 select ok('IPVA saldo', saldo, 2500.00) from vw_saldo_dividas where credor = 'IPVA';
 select ok('IPVA % quitado', pct_quitado, 22.0) from vw_saldo_dividas where credor = 'IPVA';
-select ok('IPVA juros do mês', juros_mes_estimado, 50.00) from vw_saldo_dividas where credor = 'IPVA';
-select ok('IPVA meses sem juros', meses_sem_juros, 5) from vw_saldo_dividas where credor = 'IPVA';
-select ok('IPVA meses com juros', meses_com_juros, 6) from vw_saldo_dividas where credor = 'IPVA';
-select ok('Loja: parcela não cobre juros', alerta_parcela_nao_cobre_juros, true) from vw_saldo_dividas where credor = 'Loja';
-select ok('Loja: prazo indefinido', meses_com_juros, null::int) from vw_saldo_dividas where credor = 'Loja';
+select ok('IPVA: 705 pagos ÷ parcela 500 = 1 de 7 pagas, faltam 6', parcelas_pagas || '/' || parcelas_faltam, '1/6') from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA: próxima parcela 500', proxima_parcela, 500.00) from vw_saldo_dividas where credor = 'IPVA';
+select ok('IPVA: sem valor do acordo, sem economia', economia, null::numeric) from vw_saldo_dividas where credor = 'IPVA';
+select ok('Loja: nada pago, 0 de 13', parcelas_pagas || '/' || parcelas_faltam, '0/13') from vw_saldo_dividas where credor = 'Loja';
+select ok('Bosco: sem parcelas (nem contagem nem próxima parcela)', coalesce(parcelas_pagas::text, 'nulo') || '/' || coalesce(proxima_parcela::text, 'nulo'), 'nulo/nulo') from vw_saldo_dividas where credor = 'Bosco';
 
 \echo '=== C10 metas'
 select ok('reserva saldo', saldo, 1000.00) from vw_saldo_metas;
@@ -792,8 +792,8 @@ select ok('marcada como não cobrada e paga mesmo assim: vale o pagamento',
   (select situacao || '/' || valor_realizado from fn_recorrencias_mes(:'casa2', '2026-12-01') where recorrencia_id = :'r_ipva'), 'paga/1200.00');
 
 -- Parcela de dívida não cobrada: sai do bloco Dívidas do mês (até o valor digitado no Planejamento)
-insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, parcela_combinada, dia_vencimento)
-values (:'casa2', 'Empréstimo do tio', 'pessoa', 1000, '2026-10-01', 200, 20) returning id as d_tio \gset
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, parcela_combinada, dia_vencimento, num_parcelas)
+values (:'casa2', 'Empréstimo do tio', 'pessoa', 1000, '2026-10-01', 200, 20, 5) returning id as d_tio \gset
 insert into orcamento_itens (casa_id, competencia, alvo, divida_id, valor_planejado) values (:'casa2', '2026-12-01', 'divida', :'d_tio', 250);
 select ok('dívida planejada no mês: 250 (digitado)', (select planejado from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'d_tio'), 250.00);
 select dividas_planejadas_pendentes as dvp1 from fn_posicao(:'casa2') \gset
@@ -824,4 +824,55 @@ select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333
 select ok('intruso não vê ajustes (RLS)', (select count(*) from ajustes_mes), 0::bigint);
 select bloqueia('intruso não marca conta de outra carteira', format('insert into ajustes_mes (casa_id, recorrencia_id, competencia, nao_cobrada) values (%L, %L, %L, true)',
   :'casa2', :'f_net', '2027-01-01'));
+reset role;
+
+\echo '=== Dívidas por acordo e parcelas, sem juros (migration dividas_acordo_parcelas)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+-- Acordo: devia 1.600 (original), fechou em 1.000 em 10 parcelas de 100; 3 já pagas antes da plataforma
+insert into dividas (casa_id, credor, tipo_credor, valor_original, valor_acordo, data_inicio, num_parcelas, parcela_combinada, parcelas_pagas_antes, dia_vencimento)
+values (:'casa2', 'Cartão antigo', 'banco', 1600, 1000, '2026-12-01', 10, 100, 3, 15) returning id as d_acordo \gset
+select ok('com acordo, o saldo conta a partir do acordo (1.000)', (select valor_devido from vw_saldo_dividas where id = :'d_acordo'), 1000.00);
+select saldo as cj_acordo from vw_saldo_contas where id = :'cj2' \gset
+select ok('3 pagas antes abatem 300: saldo 700, 30% quitado', (select saldo || '/' || pct_quitado from vw_saldo_dividas where id = :'d_acordo'), '700.00/30.0');
+select ok('3 de 10 pagas, faltam 7; próxima parcela 100', (select parcelas_pagas || '/' || parcelas_faltam || '/' || proxima_parcela from vw_saldo_dividas where id = :'d_acordo'), '3/7/100.00');
+select ok('economizou 600 no acordo (1.600 → 1.000)', (select economia from vw_saldo_dividas where id = :'d_acordo'), 600.00);
+select ok('pagas antes não tiram dinheiro da conta', (select saldo from vw_saldo_contas where id = :'cj2'), :'cj_acordo'::numeric);
+-- Um pagamento que cobre 2 parcelas conta 2
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, divida_id)
+values (:'casa2', 'pagamento_divida', 'Pagamento Cartão antigo', 200, '2026-12-15', :'cj2', :'d_acordo');
+select ok('pagou 200: 5 de 10, faltam 5, saldo 500', (select parcelas_pagas || '/' || parcelas_faltam || '/' || saldo from vw_saldo_dividas where id = :'d_acordo'), '5/5/500.00');
+select ok('pagamento de dívida sai da conta', (select saldo from vw_saldo_contas where id = :'cj2'), :'cj_acordo'::numeric - 200);
+-- Parcela com centavos: 1.000 em 3 de 333,33; a última fecha em 333,34 e quita
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, num_parcelas, parcela_combinada)
+values (:'casa2', 'Dentista', 'pessoa', 1000, '2026-12-01', 3, 333.33) returning id as d_dent \gset
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, divida_id)
+values (:'casa2', 'pagamento_divida', 'Dentista 1', 333.33, '2026-12-15', :'cj2', :'d_dent'), (:'casa2', 'pagamento_divida', 'Dentista 2', 333.33, '2026-12-15', :'cj2', :'d_dent');
+select ok('2 de 3 pagas e a próxima é o que falta (333,34)', (select parcelas_pagas || '/' || proxima_parcela from vw_saldo_dividas where id = :'d_dent'), '2/333.34');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, divida_id)
+values (:'casa2', 'pagamento_divida', 'Dentista 3', 333.34, '2026-12-15', :'cj2', :'d_dent');
+select ok('quitada: 3 de 3, sem próxima parcela', (select quitada || '/' || parcelas_pagas || '/' || coalesce(proxima_parcela::text, 'nulo') from vw_saldo_dividas where id = :'d_dent'), 'true/3/nulo');
+-- Sem parcelas: só o saldo
+insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio) values (:'casa2', 'Amigo', 'pessoa', 400, '2026-12-01') returning id as d_amigo \gset
+select ok('sem parcelas: sem contagem e sem planejado no mês', (select coalesce(parcelas_pagas::text, 'nulo') from vw_saldo_dividas where id = :'d_amigo')
+  || '/' || (select count(*) from fn_orcamento_mes(:'casa2', '2026-12-01') where ref_id = :'d_amigo'), 'nulo/0');
+select ok('só o original: o saldo sai do original (400) e não há economia', (select saldo || '/' || coalesce(economia::text, 'nulo') from vw_saldo_dividas where id = :'d_amigo'), '400.00/nulo');
+-- Renegociação com taxa: o acordo ficou maior que o original; conta o acordo, sem economia
+insert into dividas (casa_id, credor, tipo_credor, valor_original, valor_acordo, data_inicio) values (:'casa2', 'Financeira', 'banco', 500, 650, '2026-12-01') returning id as d_fin \gset
+select ok('acordo maior que o original: saldo 650, sem economia', (select saldo || '/' || coalesce(economia::text, 'nulo') from vw_saldo_dividas where id = :'d_fin'), '650.00/nulo');
+select ok('o campo "antes do acordo" saiu do cadastro', (select count(*) from information_schema.columns where table_name = 'dividas' and column_name = 'valor_antes_acordo'), 0::bigint);
+select bloqueia('valor do acordo zero', format('insert into dividas (casa_id, credor, tipo_credor, valor_original, valor_acordo, data_inicio) values (%L, %L, %L, 100, 0, %L)',
+  :'casa2', 'x', 'pessoa', '2026-12-01'));
+select ok('parcelada: a parcela entra no planejado do mês (100)', (select planejado from fn_orcamento_mes(:'casa2', '2027-01-01') where ref_id = :'d_acordo'), 100.00);
+select ok('os juros saíram do cadastro', (select count(*) from information_schema.columns where table_name = 'dividas' and column_name = 'taxa_juros_mensal'), 0::bigint);
+select bloqueia('parcela sem número de parcelas', format('insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, parcela_combinada) values (%L, %L, %L, 100, %L, 50)',
+  :'casa2', 'x', 'pessoa', '2026-12-01'));
+select bloqueia('número de parcelas sem a parcela', format('insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, num_parcelas) values (%L, %L, %L, 100, %L, 2)',
+  :'casa2', 'x', 'pessoa', '2026-12-01'));
+select bloqueia('mais parcelas pagas antes do que o total', format('insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, num_parcelas, parcela_combinada, parcelas_pagas_antes) values (%L, %L, %L, 100, %L, 2, 50, 3)',
+  :'casa2', 'x', 'pessoa', '2026-12-01'));
+select bloqueia('pagas antes numa dívida sem parcelas', format('insert into dividas (casa_id, credor, tipo_credor, valor_original, data_inicio, parcelas_pagas_antes) values (%L, %L, %L, 100, %L, 1)',
+  :'casa2', 'x', 'pessoa', '2026-12-01'));
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false) \g /dev/null
+select ok('intruso não vê o saldo das dívidas (RLS na view)', (select count(*) from vw_saldo_dividas where casa_id = :'casa2'), 0::bigint);
 reset role;

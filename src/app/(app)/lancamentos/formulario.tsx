@@ -1,20 +1,30 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useState, type ReactNode } from "react";
 import { Botao, Campo, Dica, Mensagem, Selecao } from "@/components/ui";
 import type { EstadoForm } from "@/lib/acoes";
 import type { Opcao } from "@/lib/cadastros";
 import type { Lancamento } from "@/lib/dados";
-import { valorParaCampo } from "@/lib/format";
+import { brl, valorParaCampo } from "@/lib/format";
+import { pagarDividaEscolhida } from "../dividas/actions";
 import { salvarLancamento } from "./actions";
 
-type TipoRapido = "despesa" | "receita" | "transferencia";
+type TipoRapido = "despesa" | "receita" | "transferencia" | "pagamento_divida";
+
+/** Dívida em aberto, para o "Novo lançamento › Dívida": parcelada sugere a próxima parcela; sem parcelas, pede o valor. */
+export type OpcaoDivida = {
+  valor: string; rotulo: string; saldo: number;
+  /** parcelada: próxima parcela (a última fecha o saldo) e "5 de 10" */
+  proxima: number | null; parcela: string | null;
+};
 
 export type OpcoesLancamento = {
   contasPote: Opcao[];
   contasComLivre: Opcao[];
   categoriasDespesa: Opcao[];
   categoriasReceita: Opcao[];
+  /** só a tela Lançamentos oferece pagar dívida */
+  dividas?: OpcaoDivida[];
 };
 
 type Props = {
@@ -25,7 +35,9 @@ type Props = {
   hoje: string;
 };
 
-const ROTULOS: Record<TipoRapido, string> = { despesa: "Despesa (saiu)", receita: "Receita (entrou)", transferencia: "Transferência" };
+const ROTULOS: Record<TipoRapido, string> = {
+  despesa: "Despesa (saiu)", receita: "Receita (entrou)", transferencia: "Transferência", pagamento_divida: "Dívida",
+};
 
 function Opcoes({ opcoes }: { opcoes: Opcao[] }) {
   return <>{opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</>;
@@ -39,22 +51,29 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
   const [tipo, setTipo] = useState<string>(l?.tipo ?? v?.tipo ?? tipos[0]);
   const deRecorrencia = Boolean(l?.recorrencia_id);
 
+  const seletor = l || tipos.length === 1 ? (
+    <input type="hidden" name="tipo" value={tipo} />
+  ) : (
+    <fieldset className="flex flex-wrap gap-2 text-sm">
+      <legend className="sr-only">Tipo</legend>
+      {tipos.map((t) => (
+        <label key={t} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${tipo === t ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950" : "border-zinc-300 dark:border-zinc-700"}`}>
+          <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} />
+          {ROTULOS[t]}
+        </label>
+      ))}
+    </fieldset>
+  );
+
+  // Dívida tem formulário próprio: escolhe a dívida e o valor vem da próxima parcela
+  if (!l && tipo === "pagamento_divida") {
+    return <FormularioPagarDivida seletor={seletor} dividas={opcoes.dividas ?? []} contas={opcoes.contasPote} hoje={hoje} />;
+  }
+
   return (
     <form action={acao} className="flex flex-col gap-4">
       {l && <input type="hidden" name="id" value={l.id} />}
-      {l || tipos.length === 1 ? (
-        <input type="hidden" name="tipo" value={tipo} />
-      ) : (
-        <fieldset className="flex flex-wrap gap-2 text-sm">
-          <legend className="sr-only">Tipo</legend>
-          {tipos.map((t) => (
-            <label key={t} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 ${tipo === t ? "border-emerald-700 bg-emerald-50 dark:bg-emerald-950" : "border-zinc-300 dark:border-zinc-700"}`}>
-              <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} />
-              {ROTULOS[t]}
-            </label>
-          ))}
-        </fieldset>
-      )}
+      {seletor}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Descrição" id={`${p}-descricao`} name="descricao" required maxLength={120}
@@ -108,6 +127,54 @@ export function FormularioLancamento({ lancamento: l, tipos = ["despesa", "recei
       <Botao type="submit" disabled={pendente} className="self-start">
         {pendente ? "Salvando…" : l ? "Salvar alterações" : "Registrar"}
       </Botao>
+    </form>
+  );
+}
+
+/**
+ * Novo lançamento › Dívida. Pagar dívida não é despesa: abate o saldo dela. O sistema vê se a dívida
+ * escolhida é parcelada (sugere a próxima parcela, "parcela 5 de 10") ou não (pede quanto pagou).
+ */
+function FormularioPagarDivida({ seletor, dividas, contas, hoje }: { seletor: ReactNode; dividas: OpcaoDivida[]; contas: Opcao[]; hoje: string }) {
+  const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(pagarDividaEscolhida, undefined);
+  const p = useId();
+  const v = estado?.valores;
+  const [escolhida, setEscolhida] = useState<string>(v?.divida_id ?? "");
+  const d = dividas.find((x) => x.valor === escolhida);
+
+  return (
+    <form action={acao} className="flex flex-col gap-4">
+      {seletor}
+      {dividas.length === 0 ? (
+        <Dica>Nenhuma dívida em aberto. Cadastre em Dívidas.</Dica>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Selecao rotulo="Dívida" id={`${p}-divida`} name="divida_id" required value={escolhida} onChange={(e) => setEscolhida(e.target.value)}>
+            <option value="" disabled>Escolha</option>
+            {dividas.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+          </Selecao>
+          {/* key: ao trocar de dívida, valor e descrição voltam ao sugerido dela */}
+          <Campo key={`valor-${escolhida}`} rotulo={d?.parcela ? `Parcela ${d.parcela} (R$)` : "Quanto pagou (R$)"} id={`${p}-valor`} name="valor"
+            required inputMode="decimal" placeholder="0,00"
+            defaultValue={v?.divida_id === escolhida && v?.valor ? v.valor : valorParaCampo(d?.proxima)} />
+          <Campo rotulo="Data" id={`${p}-data`} name="data" type="date" required max={hoje} defaultValue={v?.data ?? hoje} />
+          <Selecao rotulo="Saiu da conta" id={`${p}-conta`} name="conta_id" required defaultValue={v?.conta_id ?? ""}>
+            <option value="" disabled>Escolha</option>
+            <Opcoes opcoes={contas} />
+          </Selecao>
+          <Campo key={`descricao-${escolhida}`} rotulo="Descrição" id={`${p}-descricao`} name="descricao" maxLength={120}
+            defaultValue={v?.divida_id === escolhida && v?.descricao ? v.descricao : d ? `Pagamento ${d.rotulo}` : ""} />
+        </div>
+      )}
+      {d && (
+        <Dica>
+          {d.parcela ? `Parcelada: esta é a parcela ${d.parcela}.` : "Sem parcelas: informe quanto pagou."} Saldo da dívida: {brl(d.saldo)}.
+          {" "}Pagar dívida não é despesa: abate o saldo dela e aparece separado das despesas do mês.
+        </Dica>
+      )}
+      {estado?.erro && <Mensagem tipo="erro">{estado.erro}</Mensagem>}
+      {estado?.ok && <Mensagem tipo="ok">{estado.ok}</Mensagem>}
+      <Botao type="submit" disabled={pendente || dividas.length === 0} className="self-start">{pendente ? "Registrando…" : "Registrar pagamento"}</Botao>
     </form>
   );
 }
