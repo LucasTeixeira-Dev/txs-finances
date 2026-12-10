@@ -100,15 +100,16 @@ export default function PaginaComoUsar() {
           </Passo>
           <Passo titulo="A pagar" href="/contas/pagar">
             Em <strong>Contas do mês › A pagar</strong>, os mesmos três tipos: <strong>fixa</strong> (aluguel, internet: já
-            aparece com o valor), <strong>variável</strong> (luz, água, gás: aparece como lembrete, com o último valor de
-            referência, e você digita ao pagar) e <strong>avulsa</strong> (IPVA, IPTU em cota única: valor e data, uma vez só).
-            O botão <strong>Pagar</strong> registra o pagamento. Se o valor de uma fixa mudar, use <strong>Novo valor a partir
+            aparece com o valor), <strong>variável</strong> (luz, água, gás: você cadastra um <strong>valor planejado</strong>,
+            a sua estimativa, e ao pagar digita o <strong>valor real pago</strong>; a tela mostra a diferença) e
+            <strong> avulsa</strong> (IPVA, IPTU em cota única: valor e data, uma vez só). O botão <strong>Pagar</strong>
+            registra o pagamento. Se o valor de uma fixa ou o planejado de uma variável mudar, use <strong>Novo valor a partir
             de…</strong>: os meses anteriores ficam como estavam.
           </Passo>
           <Passo titulo="Assinaturas no cartão" href="/contas/pagar">
             Streaming, assinatura de IA, academia: cadastre em <strong>A pagar</strong> com a forma <strong>Cartão de
             crédito</strong>. Valor sempre igual, em real: <strong>fixa</strong>. Cobrada em dólar: <strong>variável</strong>,
-            porque o câmbio e o IOF mudam o valor. Todo mês ela aparece como pendente, e o <strong>Pagar</strong> lança a compra
+            com um valor planejado aproximado, porque o câmbio e o IOF mudam o valor. Todo mês ela aparece como pendente, e o <strong>Pagar</strong> lança a compra
             na fatura certa. Antes de você clicar, ela já conta no planejado, mas ainda não na fatura.
           </Passo>
         </Passos>
@@ -275,7 +276,9 @@ export default function PaginaComoUsar() {
           </Pergunta>
           <Pergunta texto="Fixa, variável ou avulsa: qual escolher?">
             <strong>Fixa</strong>: se repete todo mês com o mesmo valor (aluguel, salário). <strong>Variável</strong>: se repete
-            todo mês, mas o valor muda (luz, comissão); você digita o valor ao pagar ou receber. <strong>Avulsa</strong>: acontece
+            todo mês, mas o valor muda (luz, comissão). A conta variável a pagar tem um valor planejado, que entra no
+            planejamento, e você digita o valor real ao pagar; a renda variável não tem valor e só conta depois de recebida.
+            <strong> Avulsa</strong>: acontece
             uma vez só, com valor e data (IPVA, um freela combinado). Na dúvida entre fixa e variável, pense: &ldquo;eu sei o
             valor antes de chegar?&rdquo; Se sim, é fixa.
           </Pergunta>

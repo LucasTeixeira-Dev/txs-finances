@@ -45,19 +45,21 @@ describe("avisos de vencimento: o que entra", () => {
     expect(montarAvisos([item("Luz", HOJE), item("Luz", HOJE)], HOJE)).toHaveLength(1);
   });
 
-  it("contas: só despesas pendentes ou atrasadas; a variável usa o último valor; a avulsa, o dela", () => {
+  it("contas: só despesas pendentes ou atrasadas; a variável usa o planejado (ou o último valor); a avulsa, o dela", () => {
     const base = { natureza: "fixa" as const, valor_previsto: "2000", ultimo_valor: null, vencimento: "2027-01-02" };
     const itens = itensContas([
       { ...base, recorrencia_id: "a", descricao: "Aluguel", tipo: "despesa", situacao: "pendente" },
       { ...base, recorrencia_id: "b", descricao: "Paga", tipo: "despesa", situacao: "paga" },
       { ...base, recorrencia_id: "c", descricao: "Salário", tipo: "receita", situacao: "pendente" },
-      { ...base, recorrencia_id: "d", descricao: "Luz", tipo: "despesa", situacao: "atrasada", natureza: "variavel", ultimo_valor: "180" },
+      { ...base, recorrencia_id: "d", descricao: "Luz", tipo: "despesa", situacao: "atrasada", natureza: "variavel", valor_previsto: "150", ultimo_valor: "180" },
+      { ...base, recorrencia_id: "f", descricao: "Água", tipo: "despesa", situacao: "pendente", natureza: "variavel", valor_previsto: null, ultimo_valor: "90" },
       { ...base, recorrencia_id: "e", descricao: "IPVA", tipo: "despesa", situacao: "pendente", natureza: "avulsa", valor_previsto: "1200" },
     ]);
     expect(itens.map((i) => [i.nome, i.valor, i.estimado, i.href])).toEqual([
-      ["Aluguel", 2000, false, "/contas/pagar?mes=2027-01"],
-      ["Luz", 180, true, "/contas/pagar?mes=2027-01"],
-      ["IPVA", 1200, false, "/contas/pagar?mes=2027-01"],
+      ["Aluguel", 2000, undefined, "/contas/pagar?mes=2027-01"],
+      ["Luz", 150, "planejado", "/contas/pagar?mes=2027-01"],
+      ["Água", 90, "último valor", "/contas/pagar?mes=2027-01"],
+      ["IPVA", 1200, undefined, "/contas/pagar?mes=2027-01"],
     ]);
   });
 

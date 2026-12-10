@@ -95,11 +95,14 @@ export async function VisaoContas({ tipo, caminho, searchParams }: Props) {
         </div>
       ) : (
         <Card titulo="A pagar no mês">
-          <Linha rotulo="Previsto (variáveis pelo último valor pago)" valor={brl(soma(doMes, (r) => r.valor_referencia ?? r.valor_realizado))} />
+          <Linha rotulo="Previsto (variáveis pelo planejado)" valor={brl(soma(doMes, (r) => r.valor_referencia ?? r.valor_realizado))} />
           <Linha rotulo="Já pago" valor={brl(soma(doMes, (r) => r.valor_realizado))} />
           <Linha rotulo="Ainda falta pagar" valor={brl(soma(abertas, (r) => r.valor_referencia))} destaque />
-          {variaveisAbertas.some((r) => r.ultimo_valor === null) && (
-            <p className="mt-2 text-xs text-zinc-500">Conta variável sem pagamento anterior fica fora da estimativa até ser paga.</p>
+          {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor === null) && (
+            <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado fica fora da estimativa até ser paga. Em Editar, informe o planejado.</p>
+          )}
+          {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor !== null) && (
+            <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado entra pelo último valor pago. Em Editar, informe o planejado.</p>
           )}
         </Card>
       )}

@@ -348,7 +348,7 @@ select ok('versão antiga termina em dez', (select fim_mes from recorrencias whe
 select id as f_luz from recorrencias where descricao = 'Luz' \gset
 select ok('reajuste no mês de início só troca o valor', fn_reajustar_recorrencia(:'f_luz', '2026-12-01', 110), :'f_luz'::uuid);
 select ok('Luz com valor novo em dez', (select valor_previsto from recorrencias where id = :'f_luz'), 110.00::numeric);
-select bloqueia('reajustar conta mensal (sem valor)', format('select fn_reajustar_recorrencia(%L, %L, 90)', :'f_agua', '2027-01-01'));
+-- (variável a pagar pode ter novo valor planejado desde a migration variavel_com_planejado; ver o fim do arquivo)
 select bloqueia('reajustar com valor zero', format('select fn_reajustar_recorrencia(%L, %L, 0)', :'f_luz', '2027-01-01'));
 -- pagamento órfão
 insert into lancamentos (casa_id, tipo, descricao, valor, data, conta_origem_id, categoria_id, recorrencia_id)
@@ -734,4 +734,32 @@ values (:'casa2', 'resgate_meta', 'Resgate da reserva', 100, '2026-12-15', :'pp2
 select ok('resgatar devolve: poupança 200, meta 200, disponível volta 100', (select saldo from vw_saldo_contas where id = :'pp2')
   || '/' || (select saldo from vw_saldo_metas where id = :'mt_outra')
   || '/' || (select disponivel_para_gastar - :'disp0'::numeric from fn_posicao(:'casa2')), '200.00/200.00/-700.00');
+reset role;
+
+\echo '=== Conta variável com valor planejado (migration variavel_com_planejado)'
+set role authenticated;
+select set_config('request.jwt.claim.sub', :'L', false) \g /dev/null
+-- Luz da empresa: variável, planejada em 150 a partir de jan/27, vence dia 10
+insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, forma, inicio_mes)
+values (:'casa2', 'Luz da empresa', 'despesa', 'variavel', :'c_pet', 150, 10, 'conta', '2027-01-01') returning id as rv_luz \gset
+select ok('variável a pagar aceita valor planejado; sem pagamento, a referência é o planejado (150)',
+  (select valor_previsto || '/' || valor_referencia || '/' || situacao from fn_recorrencias_mes(:'casa2', '2027-01-01') where recorrencia_id = :'rv_luz'),
+  '150.00/150.00/pendente');
+select ok('o planejado da variável entra no planejado da categoria (Pets jan/27: 150)',
+  (select planejado from fn_orcamento_mes(:'casa2', '2027-01-01') where ref_id = :'c_pet'), 150.00);
+select ok('e nas contas variáveis pendentes do resumo (1, estimado em 150)',
+  (select contas_mensais_pendentes || '/' || contas_mensais_estimado from fn_resumo_mes(:'casa2', '2027-01-01')), '1/150.00');
+insert into lancamentos (casa_id, tipo, descricao, valor, data, competencia, conta_origem_id, categoria_id, recorrencia_id)
+values (:'casa2', 'despesa', 'Luz da empresa', 170, '2027-01-10', '2027-01-01', :'cj2', :'c_pet', :'rv_luz');
+select ok('paga com o valor real 170: diferença +20 do planejado',
+  (select valor_realizado || '/' || diferenca || '/' || situacao from fn_recorrencias_mes(:'casa2', '2027-01-01') where recorrencia_id = :'rv_luz'),
+  '170.00/20.00/paga');
+select ok('variável a pagar aceita "novo valor a partir de" (mar/27: 180)', fn_reajustar_recorrencia(:'rv_luz', '2027-03-01', 180) is not null, true);
+select ok('jan continua 150 e mar passa a 180', (select valor_previsto from fn_recorrencias_mes(:'casa2', '2027-01-01') where descricao = 'Luz da empresa')
+  || '/' || (select valor_previsto from fn_recorrencias_mes(:'casa2', '2027-03-01') where descricao = 'Luz da empresa'), '150.00/180.00');
+select bloqueia('reajustar renda variável continua bloqueado', format('select fn_reajustar_recorrencia(%L, %L, 90)', :'r_com', '2027-01-01'));
+select bloqueia('renda variável continua sem valor', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, valor_previsto, dia_vencimento, forma, conta_id, inicio_mes)
+  values (%L, %L, %L, %L, %L, 500, 5, %L, %L, %L)', :'casa2', 'Comissão', 'receita', 'variavel', :'c_ven', 'conta', :'cj2', '2027-01-01'));
+select bloqueia('fixa continua exigindo valor', format('insert into recorrencias (casa_id, descricao, tipo, natureza, categoria_id, dia_vencimento, forma, inicio_mes)
+  values (%L, %L, %L, %L, %L, 5, %L, %L)', :'casa2', 'Internet', 'despesa', 'fixa', :'c_pet', 'conta', '2027-01-01'));
 reset role;

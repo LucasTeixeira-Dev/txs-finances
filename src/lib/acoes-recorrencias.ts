@@ -2,7 +2,8 @@
 
 /**
  * Server Actions das contas a pagar e a receber (tabela recorrencias, aba Contas do mês):
- * fixa (mesmo valor todo mês), variável (repete, valor muda) e avulsa (uma vez só, com valor e data).
+ * fixa (mesmo valor todo mês), variável (repete, valor muda; a pagar tem valor planejado e o real
+ * é digitado ao pagar) e avulsa (uma vez só, com valor e data).
  * Recorrência não gera registros: aparece por cálculo (C14). Pagar/receber cria o lançamento
  * (ou a compra 1× no cartão) vinculado a ela naquele mês.
  */
@@ -82,9 +83,19 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
     const atual = await buscarRecorrencia(casa.id, id);
     if (!atual) return { erro: "Conta não encontrada.", valores };
     const avulsa = atual.natureza === "avulsa";
+    // A avulsa existe num mês só: depois de paga, editar seria mexer no próprio pagamento
+    if (avulsa && (await jaFoiFeita(casa.id, id))) {
+      return { erro: `Ela já foi ${atual.tipo === "receita" ? "recebida" : "paga"}. Para corrigir, cancele o lançamento (ou a compra no cartão) e ${atual.tipo === "receita" ? "receba" : "pague"} de novo.`, valores };
+    }
     if (avulsa && !vencimento) return { erro: "Informe a data.", valores };
     const valorAvulsa = avulsa ? lerValorBR(texto(formData, "valor_previsto")) : null;
     if (avulsa && (valorAvulsa === null || valorAvulsa <= 0)) return { erro: "Informe um valor maior que zero.", valores };
+    // Conta variável antiga, sem planejado: pode receber o valor planejado aqui (opcional).
+    // Depois de ter um, ele muda só por "Novo valor a partir de".
+    const planejadoTexto = texto(formData, "valor_previsto");
+    const recebePlanejado = atual.natureza === "variavel" && atual.tipo === "despesa" && atual.valor_previsto === null && planejadoTexto !== "";
+    const planejado = recebePlanejado ? lerValorBR(planejadoTexto) : null;
+    if (recebePlanejado && (planejado === null || planejado <= 0)) return { erro: "Valor planejado inválido. Use o formato 1.234,56.", valores };
     const dados = cadastro.safeParse(base);
     if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
     const d = dados.data;
@@ -96,6 +107,7 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
       .update({
         descricao: d.descricao, categoria_id: d.categoria_id, dia_vencimento: d.dia_vencimento, inicio_mes: d.inicio_mes,
         ...(avulsa ? { fim_mes: d.inicio_mes, valor_previsto: valorAvulsa } : {}),
+        ...(recebePlanejado ? { valor_previsto: planejado } : {}),
         conta_id: atual.forma === "conta" ? d.conta_id : null,
         cartao_id: atual.forma === "cartao" ? d.cartao_id : null,
         responsavel_id: atual.forma === "cartao" ? d.responsavel_id : null,
@@ -117,8 +129,11 @@ export async function salvarRecorrencia(_estado: EstadoForm, formData: FormData)
   });
   if (!dados.success) return { erro: dados.error.issues[0]?.message, valores };
   const d = dados.data;
-  const comValor = d.natureza !== "variavel"; // fixa e avulsa têm valor; a variável é digitada ao pagar/receber
-  if (comValor && d.valor_previsto === null) return { erro: "Informe o valor.", valores };
+  // Fixa, avulsa e conta variável a pagar (valor planejado) têm valor; a renda variável é digitada ao receber
+  const comValor = d.natureza !== "variavel" || d.tipo === "despesa";
+  if (comValor && d.valor_previsto === null) {
+    return { erro: d.natureza === "variavel" ? "Informe o valor planejado (quanto essa conta costuma vir)." : "Informe o valor.", valores };
+  }
   if (d.tipo === "receita" && !d.conta_id) return { erro: "Escolha a conta onde o dinheiro entra.", valores };
   const erroForma = conferirForma(d.tipo, d.forma, d.conta_id, d.cartao_id);
   if (erroForma) return { erro: erroForma, valores };
@@ -149,6 +164,18 @@ function conferirForma(tipo: string, forma: string, contaId: string | null, cart
   if (forma === "cartao" && !cartaoId) return "Escolha o cartão.";
   if (forma === "conta" && cartaoId && !contaId) return "Escolha a conta.";
   return null;
+}
+
+/** Já tem pagamento/recebimento (lançamento não cancelado ou compra no cartão) vinculado à recorrência. */
+async function jaFoiFeita(casaId: string, id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const [lancamentos, compras] = await Promise.all([
+    supabase.from("lancamentos").select("id", { count: "exact", head: true })
+      .eq("casa_id", casaId).eq("recorrencia_id", id).neq("status", "cancelado"),
+    supabase.from("compras_cartao").select("id", { count: "exact", head: true })
+      .eq("casa_id", casaId).eq("recorrencia_id", id),
+  ]);
+  return (lancamentos.count ?? 0) + (compras.count ?? 0) > 0;
 }
 
 async function usaContaLivre(casaId: string, contaId: string | null): Promise<boolean> {

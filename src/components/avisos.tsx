@@ -24,7 +24,7 @@ export function ListaAvisos({ avisos }: { avisos: Aviso[] }) {
               </span>
               {a.valor !== null && (
                 <span className="tabular-nums text-zinc-600 dark:text-zinc-400">
-                  {brl(a.valor)}{a.estimado && <span className="text-xs"> (último valor)</span>}
+                  {brl(a.valor)}{a.estimado && <span className="text-xs"> ({a.estimado})</span>}
                 </span>
               )}
             </span>

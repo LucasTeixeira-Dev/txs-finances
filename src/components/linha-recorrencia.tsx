@@ -39,14 +39,17 @@ export async function carregarContexto(casaId: string, competencia: string, tipo
 
 /**
  * Uma conta a pagar ou a receber no mês: situação (C14) e as ações Pagar/Receber, Editar,
- * Novo valor (fixa), Remover (fixa e variável: a partir de um mês) e Excluir (avulsa: existe num mês só).
+ * Novo valor (fixa e variável a pagar), Remover (fixa e variável: a partir de um mês) e Excluir (avulsa: existe num mês só).
  */
 export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto }) {
   const receita = r.tipo === "receita";
   const feita = r.situacao === "paga" || r.situacao === "recebida";
   const fixa = r.natureza === "fixa";
   const avulsa = r.natureza === "avulsa";
-  const comValor = r.natureza !== "variavel"; // fixa e avulsa têm valor previsto
+  const variavel = r.natureza === "variavel";
+  // fixa e avulsa têm valor previsto; a conta variável a pagar, o valor planejado (as antigas podem não ter)
+  const comValor = r.valor_previsto !== null;
+  const nomeValor = variavel ? "planejado" : "previsto";
   const mes = mesParam(ctx.competencia);
   const onde = r.forma === "cartao"
     ? `cartão ${ctx.nomes.cartao.get(r.cartao_id ?? "") ?? "—"}${r.responsavel_id ? ` · quem usa: ${ctx.nomes.membro.get(r.responsavel_id) ?? "—"}` : ""}`
@@ -65,19 +68,20 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
           {ctx.nomes.categoria.get(r.categoria_id) ?? "—"} · {receita ? "entra" : "vence"} {avulsa ? "em" : "dia"} {dataBR(r.vencimento)} · {onde}
         </span>
         <span className="tabular-nums">
-          {comValor ? <>Previsto <strong>{brl(r.valor_previsto)}</strong></> : (
+          {comValor ? <>{variavel ? "Planejado" : "Previsto"} <strong>{brl(r.valor_previsto)}</strong></> : (
             r.ultimo_valor !== null
               ? <>Último valor <strong>{brl(r.ultimo_valor)}</strong> <span className="text-zinc-500">({r.ultimo_mes ? nomeMes(r.ultimo_mes) : "—"})</span></>
               : <span className="text-zinc-500">{receita ? "Sem recebimento anterior" : "Sem pagamento anterior"}</span>
           )}
           {feita && <> · {receita ? "Recebido" : "Pago"} <strong>{brl(r.valor_realizado)}</strong></>}
           {feita && comValor && diferenca !== null && diferenca !== 0 && (
-            <span className="text-zinc-500"> ({diferenca > 0 ? "+" : "−"}{brl(Math.abs(diferenca))} do previsto)</span>
+            <span className="text-zinc-500"> ({diferenca > 0 ? "+" : "−"}{brl(Math.abs(diferenca))} do {nomeValor})</span>
           )}
+          {feita && comValor && diferenca === 0 && variavel && <span className="text-zinc-500"> (igual ao planejado)</span>}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-start gap-2">
+      {!(feita && avulsa) && <div className="flex flex-wrap items-start gap-2">
         {!feita && (
           <Expansivel rotulo={receita ? "Receber" : "Pagar"} destaque>
             <FormularioPagamento
@@ -90,11 +94,15 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
               contaPadrao={r.conta_id}
               contas={ctx.opcoes.contas}
               cartao={r.forma === "cartao" ? onde.replace(/^cartão /, "") : undefined}
-              dica={!comValor && r.ultimo_valor !== null ? `Referência: ${brl(r.ultimo_valor)} no último ${receita ? "recebimento" : "pagamento"}.` : undefined}
+              rotuloValor={variavel && !receita ? "Valor real pago (R$)" : undefined}
+              dica={variavel && comValor
+                ? `Já vem preenchido com o planejado (${brl(r.valor_previsto)}). Troque pelo valor que veio na conta.`
+                : !comValor && r.ultimo_valor !== null ? `Referência: ${brl(r.ultimo_valor)} no último ${receita ? "recebimento" : "pagamento"}.` : undefined}
             />
           </Expansivel>
         )}
-        <Expansivel rotulo="Editar">
+        {/* Paga/recebida: travada neste mês. Corrigir = cancelar o lançamento (ou a compra) e pagar de novo. */}
+        {!feita && <Expansivel rotulo="Editar">
           <FormularioRecorrencia
             recorrencia={r.cadastro}
             tipo={r.tipo}
@@ -106,21 +114,18 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
             usuarioId={ctx.usuarioId}
             mesPadrao={mes}
           />
-        </Expansivel>
-        {fixa && (
-          <Expansivel rotulo="Novo valor a partir de…">
+        </Expansivel>}
+        {!feita && (fixa || (variavel && !receita && comValor)) && (
+          <Expansivel rotulo={variavel ? "Novo planejado a partir de…" : "Novo valor a partir de…"}>
             <FormularioReajuste acao={reajustarRecorrencia.bind(null, r.recorrencia_id)} valorAtual={r.valor_previsto} mesPadrao={mes} />
           </Expansivel>
         )}
         {avulsa ? (
-          <Expansivel rotulo="Excluir">
-            <FormularioExclusao
-              acao={excluirRecorrencia.bind(null, r.recorrencia_id)}
-              dica={feita
-                ? `Ela já foi ${receita ? "recebida" : "paga"}: cancele o lançamento em Lançamentos antes de excluir.`
-                : "Ela some deste mês. Não dá para desfazer."}
-            />
-          </Expansivel>
+          !feita && (
+            <Expansivel rotulo="Excluir">
+              <FormularioExclusao acao={excluirRecorrencia.bind(null, r.recorrencia_id)} dica="Ela some deste mês. Não dá para desfazer." />
+            </Expansivel>
+          )
         ) : (
           <Expansivel rotulo="Remover">
             <FormularioRemocao
@@ -131,7 +136,12 @@ export function LinhaRecorrencia({ r, ctx }: { r: RecorrenciaMes; ctx: Contexto 
             />
           </Expansivel>
         )}
-      </div>
+      </div>}
+      {feita && (
+        <p className="text-xs text-zinc-500">
+          {receita ? "Recebida" : "Paga"}. Para corrigir o valor, a data ou a conta, cancele {r.forma === "cartao" ? "a compra no cartão" : "o lançamento em Lançamentos"} e {receita ? "receba" : "pague"} de novo.
+        </p>
+      )}
     </li>
   );
 }

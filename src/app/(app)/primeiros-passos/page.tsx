@@ -212,7 +212,7 @@ async function ConteudoPasso({ chave, casa }: { chave: ChavePasso; casa: Casa })
       }
       return (
         <Passo
-          texto={<Explica oQue="O que vocês têm a pagar: aluguel e assinaturas (fixa), luz e água (variável) ou IPVA (avulsa). Assinatura no cartão? Escolha a forma Cartão de crédito." serve="Avisos de vencimento e o planejado de cada categoria no mês." aparece="Contas do mês › A pagar, com o botão Pagar." />}
+          texto={<Explica oQue="O que vocês têm a pagar: aluguel e assinaturas (fixa), luz e água (variável, com um valor planejado; ao pagar você informa o real) ou IPVA (avulsa). Assinatura no cartão? Escolha a forma Cartão de crédito." serve="Avisos de vencimento e o planejado de cada categoria no mês." aparece="Contas do mês › A pagar, com o botão Pagar." />}
           itens={itens}
           href="/contas/pagar"
         >

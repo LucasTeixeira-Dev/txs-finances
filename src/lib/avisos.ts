@@ -16,8 +16,8 @@ export type ItemVencimento = {
   nome: string;
   vencimento: string; // AAAA-MM-DD
   valor: number | null;
-  /** conta variável: o valor é o último pago (estimativa) */
-  estimado?: boolean;
+  /** conta variável: o valor é uma estimativa (o planejado ou, sem ele, o último pago) */
+  estimado?: "planejado" | "último valor";
   href: string;
 };
 
@@ -78,10 +78,12 @@ export function itensContas(linhas: {
   return linhas
     .filter((r) => r.tipo === "despesa" && (r.situacao === "pendente" || r.situacao === "atrasada"))
     .map((r) => {
-      const variavel = r.natureza === "variavel"; // sem valor previsto: usa o último pago
+      const variavel = r.natureza === "variavel";
+      const planejado = numero(r.valor_previsto); // variável antiga, sem planejado: usa o último pago
+      const estimado = !variavel ? undefined : planejado !== null ? "planejado" as const : "último valor" as const;
       return {
         tipo: "conta" as const, id: r.recorrencia_id, nome: r.descricao, vencimento: r.vencimento,
-        valor: variavel ? numero(r.ultimo_valor) : numero(r.valor_previsto), estimado: variavel,
+        valor: planejado ?? (variavel ? numero(r.ultimo_valor) : null), estimado,
         href: `/contas/pagar?mes=${mesDe(r.vencimento)}`,
       };
     });

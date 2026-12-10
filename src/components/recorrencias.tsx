@@ -66,6 +66,11 @@ export function FormularioRecorrencia(props: PropsRecorrencia) {
   const [natureza, setNatureza] = useState<Natureza>(r?.natureza ?? props.natureza ?? (v?.natureza as Natureza | undefined) ?? "fixa");
   const receita = tipo === "receita";
   const avulsa = natureza === "avulsa";
+  // Conta variável a pagar tem valor planejado (estimativa). A renda variável segue sem valor.
+  const variavelPagar = natureza === "variavel" && !receita;
+  // Cadastro novo: fixa e variável a pagar pedem o valor. Edição: a avulsa muda o valor aqui;
+  // a variável antiga, sem planejado, pode receber um (uma vez; depois, "Novo valor a partir de").
+  const pedeValor = avulsa || (!r && (natureza === "fixa" || variavelPagar)) || (!!r && variavelPagar && r.valor_previsto === null);
   const dataAvulsa = r && r.natureza === "avulsa" ? `${r.inicio_mes.slice(0, 7)}-${String(r.dia_vencimento).padStart(2, "0")}` : "";
 
   return (
@@ -96,8 +101,9 @@ export function FormularioRecorrencia(props: PropsRecorrencia) {
           <option value="" disabled>{categorias.length ? "Escolha" : "Cadastre uma categoria em Configurações"}</option>
           <Opcoes opcoes={categorias} />
         </Selecao>
-        {((!r && natureza === "fixa") || avulsa) && (
-          <Campo rotulo="Valor (R$)" id={`${p}-valor`} name="valor_previsto" required inputMode="decimal" placeholder="0,00"
+        {pedeValor && (
+          <Campo rotulo={variavelPagar ? "Valor planejado (R$)" : "Valor (R$)"} id={`${p}-valor`} name="valor_previsto"
+            required={!r || avulsa} inputMode="decimal" placeholder={variavelPagar ? "Quanto costuma vir" : "0,00"}
             defaultValue={v?.valor_previsto ?? (r ? valorParaCampo(r.valor_previsto) : "")} />
         )}
         {avulsa ? (
@@ -138,12 +144,20 @@ export function FormularioRecorrencia(props: PropsRecorrencia) {
             defaultValue={v?.inicio_mes ?? (r ? r.inicio_mes.slice(0, 7) : mesPadrao)} />
         )}
       </div>
-      {r && natureza === "fixa" && <Dica>Para mudar o valor, use &quot;Novo valor a partir de&quot;: os meses anteriores ficam como estavam.</Dica>}
-      {!r && natureza === "variavel" && (
+      {r && (natureza === "fixa" || (variavelPagar && r.valor_previsto !== null)) && (
+        <Dica>Para mudar o valor{variavelPagar ? " planejado" : ""}, use &quot;Novo valor a partir de&quot;: os meses anteriores ficam como estavam.</Dica>
+      )}
+      {r && variavelPagar && r.valor_previsto === null && (
+        <Dica>Informe quanto essa conta costuma vir: o valor planejado entra no planejamento do mês. Ao pagar, você digita o valor real.</Dica>
+      )}
+      {!r && variavelPagar && (
         <Dica>
-          Aparece todo mês como lembrete, sem valor: você digita quanto foi ao {receita ? "receber" : "pagar"}, e o último valor fica de referência.
-          {receita && " Ela só entra na renda planejada depois de recebida."}
+          O valor planejado é a sua estimativa e entra no planejamento do mês. Ao pagar, você digita o valor real
+          e a tela mostra a diferença.
         </Dica>
+      )}
+      {!r && natureza === "variavel" && receita && (
+        <Dica>Aparece todo mês como lembrete, sem valor: você digita quanto foi ao receber, e o último valor fica de referência. Ela só entra na renda planejada depois de recebida.</Dica>
       )}
       {!r && avulsa && (
         <Dica>Aparece só no mês da data, com o botão {receita ? "Receber" : "Pagar"}{receita ? "" : " e o aviso de vencimento"}. Se já {receita ? "entrou" : "pagou"}, lance direto em Lançamentos.</Dica>
@@ -172,9 +186,11 @@ type PropsPagamento = {
   dica?: string;
   /** texto do botão (padrão: Confirmar pagamento/recebimento) */
   botao?: string;
+  /** rótulo do valor (padrão: Valor (R$)); a conta variável usa "Valor real pago (R$)" */
+  rotuloValor?: string;
 };
 
-export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica, botao }: PropsPagamento) {
+export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao, valorPadrao, dataPadrao, contaPadrao, contas, cartao, dica, botao, rotuloValor }: PropsPagamento) {
   const [estado, acao, pendente] = useActionState<EstadoForm, FormData>(acaoServidor, undefined);
   const p = useId();
   const v = estado?.valores;
@@ -182,7 +198,7 @@ export function FormularioPagamento({ acao: acaoServidor, tipo, forma, descricao
   return (
     <form action={acao} className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Campo rotulo="Valor (R$)" id={`${p}-valor`} name="valor" required inputMode="decimal" placeholder="0,00"
+        <Campo rotulo={rotuloValor ?? "Valor (R$)"} id={`${p}-valor`} name="valor" required inputMode="decimal" placeholder="0,00"
           defaultValue={v?.valor ?? valorPadrao} />
         {/* botão próprio (Guardar/Resgatar da meta) não é pagamento nem recebimento */}
         <Campo rotulo={botao ? "Data" : receita ? "Data em que entrou" : "Data do pagamento"} id={`${p}-data`} name="data" type="date" required

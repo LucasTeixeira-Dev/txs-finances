@@ -1,7 +1,7 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.9)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.10)
 
-> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 09/12/2026
-> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (270 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
+> Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 10/12/2026
+> Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (278 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
 
 **Histórico**
 - v0.1: requisitos iniciais e modelo.
@@ -13,6 +13,7 @@
 - v0.7: **contas a pagar e a receber** com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, o valor muda; ex-"conta mensal") e **avulsa** (uma vez só, com valor e data). A renda também pode ser variável ou avulsa a receber. A renda variável só conta no planejado depois que entra. No Início, as avulsas a pagar ainda não pagas entram em "Contas fixas e avulsas pendentes" (migrations `tipo_avulsa`, `pagar_e_receber`, `avulsa_um_mes` e `avulsas_pendentes`). O saldo inicial da conta passa a ser o do começo do dia: o que for lançado nesse dia já mexe no saldo (migration `saldo_inicio_do_dia`).
 - v0.8: contas e cartões podem ter o **mesmo nome com titular diferente** (ex.: "Banco do Brasil" de cada pessoa). Quando o nome se repete na carteira, telas, avisos e exportação mostram **"Nome · Titular"** (primeiro nome) ou "Nome · carteira" se não houver titular. Nome que não se repete continua igual (migration `nome_por_titular`). Contas e cartões aparecem separados por titular. Menu com 8 itens: **Dívidas** e **Metas** viram itens próprios (e dois cards no Início). Na aba Cartões, as compras da fatura ficam no pop-up **Ver compras**.
 - v0.9: **caixinhas removidas** (ninguém usava e se confundiam com as metas). O planejado da categoria é o valor digitado no Planejamento ou, sem ele, as contas fixas e avulsas da categoria; cada subcategoria tem a própria linha. O Planejamento volta a ser uma tela só (migration `remover_caixinhas`). **Guardar numa meta** leva o dinheiro para a conta da meta (ou só o marca, se a meta fica na mesma conta ou não tem conta): o dinheiro continua nas contas e sai do disponível uma vez só (C10/C19). Botões lado a lado, Pagar fatura num pop-up e sem "Informar valor do banco". Ajuda e Primeiros passos reescritos.
+- v0.10: a **conta variável a pagar** (luz, água) passa a ter **valor planejado**: ele entra no planejado da categoria, nas pendências e no disponível; ao pagar, digita-se o **valor real pago** e a tela mostra a diferença. O planejado muda por "Novo valor a partir de…". As variáveis antigas, sem planejado, continuam pelo último valor pago até alguém informar um em Editar. A renda variável segue sem valor (migration `variavel_com_planejado`).
 
 ---
 
@@ -38,7 +39,7 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 | Cor por pessoa | Cada usuário tem uma **cor fixa**, definida na entrada e sem edição. A cor aparece **só nas compras de cartão** (quem usou o cartão) |
 | Compras no cartão | Lançadas uma a uma, com cartão, categoria, nº de parcelas e quem usou (na cor da pessoa) |
 | Orçamento por categoria | **Inclui o cartão.** O cartão entra no mês de vencimento da fatura |
-| Contas do mês | Duas sub-abas, **A receber** e **A pagar**, com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete, aparece como **lembrete sem valor** e o valor é digitado ao pagar ou receber) e **avulsa** (uma vez só, com valor e data). Fixas e variáveis valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1×. A receber também mostra **quanto o casal ganhou no mês** (ex-aba Entrada mensal) |
+| Contas do mês | Duas sub-abas, **A receber** e **A pagar**, com o mesmo cadastro e três tipos: **fixa** (se repete com o mesmo valor), **variável** (se repete e o valor muda: a pagar tem **valor planejado** e o real é digitado ao pagar; a receber não tem valor e é digitada ao receber) e **avulsa** (uma vez só, com valor e data). Fixas e variáveis valem até serem removidas e **não geram registros** (aparecem por cálculo). No cartão, o "Pagar" lança uma compra 1×. A receber também mostra **quanto o casal ganhou no mês** (ex-aba Entrada mensal) |
 | Renda no planejado | Planejado = rendas fixas e avulsas a receber + rendas variáveis e entradas **já recebidas** no mês. Nada de previsão de renda incerta |
 | Atualização | Como numa planilha: cada inclusão ou edição salva recalcula tudo na hora, sem botão de "atualizar", e a tela do outro membro também se atualiza |
 | Planejamento | **Plano do mês** (ex-Orçamento + Gastos mensais numa tela só): planejado × **o que saiu no mês**, no formato das abas de mês da planilha (despesas da casa, cartões, dívidas, reservas, dinheiro livre). O "Pago" de cada categoria é a **soma dos lançamentos**. |
@@ -86,12 +87,12 @@ Plataforma web para o casal controlar o dinheiro da casa no modelo **pote único
 - **RF15** Faturas com o total das compras lançadas, pago, falta pagar e situação. Com tudo lançado, o total é igual ao do banco. (O "valor informado pelo banco" saiu da tela na v0.9; a coluna continua no banco, sempre vazia.)
 
 ### Contas do mês (A receber + A pagar)
-- **RF16** Um cadastro só para pagar e receber: descrição, **tipo** (fixa, variável ou avulsa), categoria, valor (fixa e avulsa), dia de vencimento (fixa e variável) ou **data** (avulsa), forma (conta ou cartão; cartão só a pagar), conta ou cartão, quem usa (só no cartão) e mês de início.
-- **RF17** **Fixa** (aluguel, salário): aparece todo mês **com o valor**. **Variável** (luz, água, comissão): aparece todo mês **sem valor**, como lembrete, com o último valor pago ou recebido de referência. **Avulsa** (IPVA, um freela combinado): aparece **só no mês da data**, com o valor.
+- **RF16** Um cadastro só para pagar e receber: descrição, **tipo** (fixa, variável ou avulsa), categoria, valor (fixa e avulsa; **valor planejado** na variável a pagar), dia de vencimento (fixa e variável) ou **data** (avulsa), forma (conta ou cartão; cartão só a pagar), conta ou cartão, quem usa (só no cartão) e mês de início.
+- **RF17** **Fixa** (aluguel, salário): aparece todo mês **com o valor**. **Variável** (luz, água, comissão): aparece todo mês; a pagar, com o **valor planejado** (estimativa); a receber, **sem valor**, com o último valor recebido de referência. **Avulsa** (IPVA, um freela combinado): aparece **só no mês da data**, com o valor.
 - **RF17a** Fixa e variável valem a partir do mês de início até serem **removidas** (remover grava o último mês, `fim_mes`, para preservar o histórico). A avulsa é **excluída** (se ainda não foi paga ou recebida) e tem valor e data editáveis.
-- **RF18** "Pagar"/"Receber" abre o lançamento já preenchido; na variável, o valor é digitado. A pagar no cartão abre uma compra 1×. A plataforma impede pagar ou receber a mesma conta duas vezes no mesmo mês. Enquanto não for feita, a conta fica **pendente** (ou **atrasada**, depois do vencimento).
+- **RF18** "Pagar"/"Receber" abre o lançamento já preenchido; na variável a pagar, o valor vem preenchido com o planejado e a pessoa troca pelo **valor real pago**; na renda variável, o valor é digitado. A pagar no cartão abre uma compra 1×. A plataforma impede pagar ou receber a mesma conta duas vezes no mesmo mês. Enquanto não for feita, a conta fica **pendente** (ou **atrasada**, depois do vencimento).
 - **RF18a** O lançamento recebido herda o tipo da renda (fixa, variável ou avulsa). Dinheiro que entrou sem estar cadastrado é lançado à mão ("Registrar entrada que já caiu"), como variável ou avulsa.
-- **RF18c1** A receber mostra o previsto (fixas e avulsas), o que falta receber e o total do mês por tipo; A pagar mostra o previsto (variáveis pelo último valor), o já pago e o que falta pagar.
+- **RF18c1** A receber mostra o previsto (fixas e avulsas), o que falta receber e o total do mês por tipo; A pagar mostra o previsto (variáveis pelo planejado; sem ele, pelo último valor), o já pago e o que falta pagar.
 
 ### Gastos do mês (Planejamento › Plano do mês, ex-Gastos mensais · saídas do mês)
 Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da planilha:
@@ -257,15 +258,18 @@ Total, quanto foi pela conta e quanto foi pelo cartão. Exemplo, Supermercado de
 - Vencimento = dia de vencimento em M (C01).
 - Realizado = lançamento efetivado (ou compra no cartão) vinculado à recorrência naquele mês.
 - Situação: **paga/recebida** se houver realizado; **atrasada** se hoje > vencimento; senão **pendente**.
-- Diferença = realizado − previsto (fixas e avulsas).
-- **Último valor** = o que foi pago no mês mais recente antes de M. Na variável, ele é a **referência** usada nas estimativas.
+- Diferença = realizado − previsto (fixas, avulsas e variáveis a pagar com planejado).
+- **Valor de referência** = previsto/planejado; sem ele (variável antiga ou renda variável), o último valor.
+- **Último valor** = o que foi pago no mês mais recente antes de M. Na variável sem planejado, ele é a **referência** usada nas estimativas.
 
 | Exemplo, dez | Natureza | Previsto | Último valor | Situação |
 |---|---|---|---|---|
 | Aluguel | fixa | 1.832,11 | — | paga |
 | Luz | fixa | 100,00 | — | pendente |
-| Água | variável | — | 80,00 (nov) | pendente |
+| Água | variável (antiga, sem planejado) | — | 80,00 (nov) | pendente |
 | IPVA | avulsa (só em dez) | 1.200,00 | — | pendente |
+
+Com planejado de 90,00, a Água entraria por 90,00 no lugar dos 80,00 (e, paga por 95,00, mostraria +5,00 do planejado). Os exemplos seguintes usam a Água sem planejado.
 
 ### C15 · A receber (ex-aba Entrada mensal)
 Lista = contas a receber do mês (C14: fixas, variáveis e avulsas) + entradas lançadas à mão no mês. Totais: recebido por tipo (fixa, variável, avulsa) e previsto × recebido (fixas e avulsas; a variável não tem previsto).
@@ -277,7 +281,7 @@ Exemplo, jan/27: Salário Ana e Salário Leo **pendentes** (fixas) + Vendas ML R
 | Bloco | Padrão quando não há orçamento | Realizado |
 |---|---|---|
 | Receitas (por categoria) | Σ valor das rendas fixas e avulsas a receber da categoria + Σ do que já entrou sem valor previsto (lançado à mão ou renda variável recebida) | receitas efetivadas |
-| Consumo (por categoria) | Σ contas fixas e avulsas da categoria | consumo C11 |
+| Consumo (por categoria) | Σ contas fixas, avulsas e variáveis a pagar (pelo planejado) da categoria | consumo C11 |
 | Dívidas | parcela combinada (limitada ao saldo) | pagamentos no mês |
 | Metas | — | aportes − resgates |
 | Dinheiro livre (por membro) | — | transferências para a conta livre − devoluções |
@@ -326,7 +330,7 @@ Exemplo, dez: consumo (400 + 80 + 0 + 100 + 55,90 = 635,90) + dívida Loja 80 + 
 | Saldo em contas | Σ saldos (exceto livre), incluindo investimentos | 13.037,89 + 2.000 + 200 = 15.237,89 |
 | Patrimônio líquido | saldo em contas − faturas em aberto (todas) − saldo das dívidas | 15.237,89 − 1.320 − 6.160 = **7.757,89** |
 | Saldo líquido | Σ saldos de corrente, poupança e carteira | 15.037,89 |
-| **Disponível para gastar** até o fim do mês | saldo líquido − metas guardadas nessas contas − faturas que vencem até o fim do mês − contas pendentes na conta (fixas e avulsas pelo valor; variáveis pelo **último valor pago**) − dívidas, metas e livre planejados e ainda não feitos | 15.037,89 − 1.000 − 120 − 100 (luz) − 80 (água) − 80 (dívida) = **13.657,89** |
+| **Disponível para gastar** até o fim do mês | saldo líquido − metas guardadas nessas contas − faturas que vencem até o fim do mês − contas pendentes na conta (fixas e avulsas pelo valor; variáveis pelo **planejado** ou, sem ele, pelo **último valor pago**) − dívidas, metas e livre planejados e ainda não feitos | 15.037,89 − 1.000 − 120 − 100 (luz) − 80 (água) − 80 (dívida) = **13.657,89** |
 
 - Os saldos das metas já estão dentro das contas: por isso são subtraídos no disponível e não somados no patrimônio.
 - Dinheiro em conta de investimento conta no patrimônio, mas **não** no disponível para gastar.
@@ -462,7 +466,7 @@ erDiagram
 |---|---|
 | `casas`, `perfis`, `membros` | Multiusuário; `membros.cor` fixa e única na casa |
 | `contas`, `categorias`, `cartoes` | Cadastros |
-| `recorrencias` | despesa → A pagar · receita → A receber; `natureza` fixa (com valor), variável (sem valor) ou avulsa (com valor, `inicio_mes` = `fim_mes`) |
+| `recorrencias` | despesa → A pagar · receita → A receber; `natureza` fixa (com valor), variável (com valor planejado a pagar; sem valor a receber) ou avulsa (com valor, `inicio_mes` = `fim_mes`) |
 | `faturas`, `compras_cartao`, `parcelas_cartao` | Cartão (faturas e parcelas são derivadas); `compras_cartao.responsavel_id` = quem usou |
 | `dividas`, `movimentos_divida`, `metas` | Dívidas e objetivos |
 | `lancamentos` | Toda movimentação de dinheiro; receitas com `natureza_receita` (fixa, variável, avulsa) |
@@ -485,7 +489,7 @@ O `0001_teste.sql` monta o cenário de exemplo e confere **95 resultados** calcu
   - membro tentando trocar a cor;
   - "quem usa" numa conta fixa paga na conta;
   - receita marcada como fixa sem vir de uma renda fixa cadastrada;
-  - avulsa sem valor ou valendo mais de um mês; variável com valor fixo.
+  - avulsa sem valor ou valendo mais de um mês; renda variável com valor; fixa sem valor; reajuste de renda variável ou de avulsa.
 - Além disso: um usuário de fora não vê nenhum dado, nem nas funções de cálculo e exportação.
 
 ---
