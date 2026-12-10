@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-/** Dentro de uma janela de cadastro, avisa que o formulário salvou (a janela fecha). Fora dela, não faz nada. */
+/** Dentro de uma janela de cadastro ou de um Expansivel, avisa que o formulário salvou (fecha). Fora deles, não faz nada. */
 const SucessoNaJanela = createContext<((texto: string) => void) | null>(null);
 
 /**
@@ -15,6 +15,58 @@ export function AvisarSucesso({ texto }: { texto: string }) {
     avisar?.(texto);
   }, [avisar, texto]);
   return null;
+}
+
+/** Aviso verde de sucesso ao lado do botão, que some sozinho em 5 segundos. */
+function useAviso() {
+  const [aviso, setAviso] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 5000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+  return [aviso, setAviso] as const;
+}
+
+const estiloAviso = "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200";
+
+/**
+ * Botão que abre um formulário embaixo (Editar, Pagar, Remover, Guardar…). Quando o formulário salva,
+ * fecha sozinho, mostra o aviso ao lado e o formulário volta limpo. Com erro, continua aberto.
+ */
+export function Expansivel({ rotulo, children, destaque = false }: { rotulo: string; children: ReactNode; destaque?: boolean }) {
+  const painel = useRef<HTMLDetailsElement>(null);
+  // Muda a cada sucesso: o conteúdo é recriado e o formulário volta limpo (sem a mensagem antiga).
+  // O conteúdo fica sempre na página (a busca do navegador acha o texto da Ajuda, por exemplo).
+  const [versao, setVersao] = useState(0);
+  const [aviso, setAviso] = useAviso();
+
+  const aoSalvar = useCallback((texto: string) => {
+    setAviso(texto);
+    if (painel.current) painel.current.open = false;
+    setVersao((v) => v + 1);
+  }, [setAviso]);
+
+  return (
+    <>
+      <details ref={painel} className="group open:basis-full"
+        onToggle={(e) => { if (e.currentTarget.open) setAviso(null); }}>
+        <summary
+          className={`inline-flex cursor-pointer list-none items-center rounded-lg px-3 py-1.5 text-sm font-medium [&::-webkit-details-marker]:hidden ${
+            destaque
+              ? "bg-emerald-700 text-white hover:bg-emerald-800"
+              : "border border-zinc-300 text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          }`}
+        >
+          {rotulo}
+        </summary>
+        <div key={versao} className="mt-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+          <SucessoNaJanela.Provider value={aoSalvar}>{children}</SucessoNaJanela.Provider>
+        </div>
+      </details>
+      {aviso && <p role="status" className={estiloAviso}>{aviso}</p>}
+    </>
+  );
 }
 
 type Props = {
@@ -37,7 +89,7 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = 
   const janela = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
   const [aberta, setAberta] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useAviso();
 
   function abrir() {
     setAviso(null);
@@ -52,13 +104,7 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = 
   const aoSalvar = useCallback((texto: string) => {
     setAviso(texto);
     janela.current?.close();
-  }, []);
-
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), 5000);
-    return () => clearTimeout(t);
-  }, [aviso]);
+  }, [setAviso]);
 
   return (
     <div className={`flex flex-col gap-2 ${variante === "novo" ? "items-end" : "items-start"}`}>
@@ -75,7 +121,7 @@ export function JanelaCadastro({ rotulo, titulo = rotulo, descricao, variante = 
           {rotulo}
         </button>
       )}
-      <p role="status" className={aviso ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" : "sr-only"}>
+      <p role="status" className={aviso ? estiloAviso : "sr-only"}>
         {aviso ?? ""}
       </p>
 
