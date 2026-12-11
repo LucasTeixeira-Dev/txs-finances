@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
 import { FormularioPagamento } from "@/components/recorrencias";
-import { Card, Carregando, Etiqueta, Expansivel } from "@/components/ui";
+import { ColunasDuplas } from "@/components/graficos";
+import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
 import { opcoesConta, type Opcao } from "@/lib/cadastros";
-import { getCasa, getContas, getMetas, getSaldoMetas, type Meta, type SaldoMeta } from "@/lib/dados";
-import { brl, dataBR, hojeISO, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
+import { getCasa, getContas, getIndicadores, getMetas, getResumoMeses, getSaldoMetas, type Meta, type SaldoMeta } from "@/lib/dados";
+import { brl, dataBR, hojeISO, mesAtual, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
+import { colunasResumo, ultimosMeses } from "@/lib/graficos-dados";
 import { excluirMeta, movimentarMeta } from "./actions";
 import { FormularioMeta } from "./formulario";
 import { JanelaCadastro } from "@/components/janela";
@@ -27,17 +29,46 @@ export default function PaginaMetas() {
 async function Conteudo() {
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const casa = await getCasa();
-  const [saldos, cadastros, contas] = await Promise.all([getSaldoMetas(casa.id), getMetas(casa.id), getContas(casa.id)]);
+  const mes = mesAtual();
+  const meses = ultimosMeses(mes);
+  const [saldos, cadastros, contas, resumos, indicadores] = await Promise.all([
+    getSaldoMetas(casa.id), getMetas(casa.id), getContas(casa.id), getResumoMeses(casa.id, meses), getIndicadores(casa.id, mes),
+  ]);
   const hoje = hojeISO();
   const opcoes = opcoesConta(contas);
   const cadastro = new Map(cadastros.map((m) => [m.id, m]));
+  const resumo = resumos.at(-1) ?? null;
+  const faltaNoMes = Math.max(0, (num(resumo?.metas_planejadas) ?? 0) - (num(resumo?.guardado_metas) ?? 0));
+  const totalGuardado = saldos.reduce((t, m) => t + (num(m.saldo) ?? 0), 0);
+  const reservaMeses = num(indicadores?.reserva_meses);
 
   return (
     <>
-
       <JanelaCadastro rotulo="Nova meta">
         <FormularioMeta contas={opcoes} />
       </JanelaCadastro>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Planejado × guardado · 6 meses">
+          <ColunasDuplas
+            meses={colunasResumo(meses, resumos, (r) => [r.metas_planejadas, r.guardado_metas])}
+            series={["Planejado", "Guardado"]}
+            vazio="Ainda não há nada guardado nem planejado para metas nestes meses."
+          />
+          <p className="mt-2 text-xs text-zinc-500">Guardado: o que entrou nas metas no mês menos os resgates.</p>
+        </Card>
+        <Card titulo={`Metas em ${nomeMes(mes)}`}>
+          <Linha rotulo="Planejado no mês" valor={brl(resumo?.metas_planejadas)} />
+          <Linha rotulo="Guardado no mês" valor={brl(resumo?.guardado_metas)} />
+          <Linha rotulo="Falta guardar no mês" valor={brl(faltaNoMes)} destaque />
+          <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+            <Linha rotulo="Total guardado em metas" valor={brl(totalGuardado)} />
+            <Linha rotulo="Reserva de emergência cobre"
+              valor={reservaMeses === null ? "—" : `${reservaMeses.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${reservaMeses === 1 ? "mês" : "meses"}`} />
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">A reserva é contada em meses do consumo essencial médio dos 3 meses anteriores.</p>
+        </Card>
+      </div>
       <Card titulo={`Metas e reservas (${saldos.length})`}>
         {saldos.length === 0 ? <p className="text-sm text-zinc-500">Nenhuma meta ainda. Comece pela reserva de emergência.</p> : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">

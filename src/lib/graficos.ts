@@ -87,6 +87,9 @@ export function agruparOutras<T extends { nome: string; valor: number; limite?: 
 
 export type MesColunas = { rotulo: string; renda: number; saidas: number };
 
+/** Um mês do gráfico de duas séries das telas (a = primeira série, b = segunda), na mesma escala. */
+export type ColunaDupla = { rotulo: string; a: number; b: number };
+
 // ---------------------------------------------------------------- desenho vetorial (PDF e PNG)
 
 export type Elemento =

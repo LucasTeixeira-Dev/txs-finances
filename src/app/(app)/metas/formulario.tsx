@@ -36,7 +36,7 @@ export function FormularioMeta({ meta: m, contas }: { meta?: Meta; contas: Opcao
             defaultChecked={v ? v.reserva_emergencia === "on" : (m?.reserva_emergencia ?? false)} />
         </div>
       </div>
-      <Dica>Com valor e data-alvo, a plataforma calcula quanto guardar por mês. A reserva de emergência entra nos indicadores do Início (Ver detalhes do mês).</Dica>
+      <Dica>Com valor e data-alvo, a plataforma calcula quanto guardar por mês. A reserva de emergência aparece no topo desta tela, em meses de gastos essenciais.</Dica>
       <Retorno estado={estado} />
       <Botao type="submit" disabled={pendente} className="self-start">{pendente ? "Salvando…" : m ? "Salvar alterações" : "Criar meta"}</Botao>
     </form>

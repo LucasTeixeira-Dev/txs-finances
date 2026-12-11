@@ -3,10 +3,15 @@ import Link from "next/link";
 import { JanelaCadastro } from "@/components/janela";
 import { carregarContexto, LinhaRecorrencia } from "@/components/linha-recorrencia";
 import { FormularioRecorrencia } from "@/components/recorrencias";
-import { Card, Etiqueta, Linha } from "@/components/ui";
+import { ColunasDuplas } from "@/components/graficos";
+import { Card, Etiqueta, Linha, OQueE } from "@/components/ui";
 import { opcoesConta, ROTULO_NATUREZA_RECEITA, TIPOS_RECORRENCIA } from "@/lib/cadastros";
-import { getCasa, getContas, getEntradasMes, getRecorrenciasMes, getResumoMes, type RecorrenciaMes } from "@/lib/dados";
-import { brl, competenciaDe, dataBR, mesParam, num } from "@/lib/format";
+import {
+  getCasa, getContas, getEntradasMes, getRecorrenciasMes, getResumoMes, getResumoMeses, getValoresContasMeses, type RecorrenciaMes,
+} from "@/lib/dados";
+import { EXPLICACAO } from "@/lib/explicacoes";
+import { brl, competenciaDe, dataBR, mesParam, nomeMes, num } from "@/lib/format";
+import { colunasAPagar, colunasResumo, totaisAPagar, ultimosMeses } from "@/lib/graficos-dados";
 import { FormularioLancamento } from "../lancamentos/formulario";
 import { SeletorMes } from "../seletor-mes";
 
@@ -30,19 +35,28 @@ export async function VisaoContas({ tipo, caminho, searchParams }: Props) {
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
   const receita = tipo === "receita";
-  const [recorrencias, resumo, ctx, contas, entradas] = await Promise.all([
+  const meses = ultimosMeses(competencia);
+  const [recorrencias, resumos, ctx, contas, entradas, valoresMeses] = await Promise.all([
     getRecorrenciasMes(casa.id, competencia),
-    getResumoMes(casa.id, competencia),
+    // A receber: o gráfico usa o resumo dos 6 meses (o último é o do mês); A pagar: só o do mês
+    receita ? getResumoMeses(casa.id, meses) : getResumoMes(casa.id, competencia).then((r) => [r]),
     carregarContexto(casa.id, competencia, tipo),
     getContas(casa.id),
     receita ? getEntradasMes(casa.id, competencia) : Promise.resolve([]),
+    receita ? Promise.resolve([]) : getValoresContasMeses(casa.id, meses, "despesa"),
   ]);
+  const resumo = resumos.at(-1) ?? null;
   const doMes = recorrencias.filter((r) => r.tipo === tipo);
   const grupos = TIPOS_RECORRENCIA.map((t) => ({ ...t, itens: doMes.filter((r) => r.natureza === t.valor) }));
   const abertas = doMes.filter((r) => !feita(r));
   const variaveisAbertas = abertas.filter((r) => r.natureza === "variavel");
   const lancadas = entradas.filter((e) => e.recorrencia_id === null);
   const mes = mesParam(competencia);
+  // Não cobrada não conta no previsto: não havia nada a receber ou pagar dela no mês
+  const contaveis = doMes.filter((r) => r.situacao !== "nao_cobrada");
+  const aPagar = totaisAPagar(doMes);
+  const pagas = doMes.filter((r) => r.situacao === "paga").length;
+  const atrasadas = doMes.filter((r) => r.situacao === "atrasada");
 
   return (
     <>
@@ -76,10 +90,23 @@ export async function VisaoContas({ tipo, caminho, searchParams }: Props) {
       </div>
 
       {receita ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Card titulo="A receber no mês">
-            <Linha rotulo="Previsto (fixas e avulsas)" valor={brl(soma(doMes, (r) => r.valor_previsto))} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card titulo="Previsto × recebido · 6 meses">
+            <ColunasDuplas
+              meses={colunasResumo(meses, resumos, (r) => [r.entradas_previstas, r.renda])}
+              series={["Previsto", "Recebido"]}
+              vazio="Ainda não há entradas previstas nem recebidas nestes meses."
+            />
+            <p className="mt-2 text-xs text-zinc-500">Previsto: fixas e avulsas cadastradas. Recebido: tudo que entrou, também as variáveis e as lançadas à mão.</p>
+          </Card>
+          <Card titulo={`Entradas de ${nomeMes(competencia)}`}>
+            <Linha rotulo="Previsto (fixas e avulsas)" valor={brl(soma(contaveis, (r) => r.valor_previsto))} />
             <Linha rotulo="Ainda falta receber" valor={brl(soma(abertas, (r) => r.valor_previsto))} destaque />
+            <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-zinc-500">Quanto entrou</p>
+            <Linha rotulo="Renda fixa" valor={brl(resumo?.renda_fixa)} />
+            <Linha rotulo="Renda variável" valor={brl(resumo?.renda_variavel)} />
+            <Linha rotulo="Avulsas" valor={brl(resumo?.renda_avulsa)} />
+            <Linha rotulo="Total recebido" valor={brl(resumo?.renda)} destaque />
             {variaveisAbertas.length > 0 && (
               <p className="mt-2 text-xs text-zinc-500">
                 {variaveisAbertas.length === 1 ? "1 renda variável ainda não entrou" : `${variaveisAbertas.length} rendas variáveis ainda não entraram`}.
@@ -87,25 +114,43 @@ export async function VisaoContas({ tipo, caminho, searchParams }: Props) {
               </p>
             )}
           </Card>
-          <Card titulo="Quanto entrou no mês">
-            <Linha rotulo="Renda fixa" valor={brl(resumo?.renda_fixa)} />
-            <Linha rotulo="Renda variável" valor={brl(resumo?.renda_variavel)} />
-            <Linha rotulo="Avulsas" valor={brl(resumo?.renda_avulsa)} />
-            <Linha rotulo="Total recebido" valor={brl(resumo?.renda)} destaque />
-          </Card>
         </div>
       ) : (
-        <Card titulo="A pagar no mês">
-          <Linha rotulo="Previsto (variáveis pelo planejado)" valor={brl(soma(doMes, (r) => r.valor_referencia ?? r.valor_realizado))} />
-          <Linha rotulo="Já pago" valor={brl(soma(doMes, (r) => r.valor_realizado))} />
-          <Linha rotulo="Ainda falta pagar" valor={brl(soma(abertas, (r) => r.valor_referencia))} destaque />
-          {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor === null) && (
-            <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado fica fora da estimativa até ser paga. Em Editar, informe o planejado.</p>
-          )}
-          {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor !== null) && (
-            <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado entra pelo último valor pago. Em Editar, informe o planejado.</p>
-          )}
-        </Card>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card titulo="Previsto × pago · 6 meses">
+            <ColunasDuplas
+              meses={colunasAPagar(meses, valoresMeses)}
+              series={["Previsto", "Pago"]}
+              vazio="Ainda não há contas a pagar nestes meses."
+            />
+            <p className="mt-2 text-xs text-zinc-500">Só as contas cadastradas aqui. Compras no cartão ficam em Cartões.</p>
+          </Card>
+          <Card titulo={`Contas de ${nomeMes(competencia)}`}>
+            <Linha rotulo="Previsto (variáveis pelo planejado)" valor={brl(aPagar.previsto)} />
+            <Linha rotulo="Já pago" valor={brl(aPagar.pago)} />
+            <Linha rotulo="Ainda falta pagar" valor={brl(aPagar.falta)} destaque />
+            {contaveis.length > 0 && (
+              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                {pagas} de {contaveis.length} {contaveis.length === 1 ? "conta paga" : "contas pagas"}
+                {atrasadas.length > 0 && (
+                  <span className="font-medium text-red-700 dark:text-red-400">
+                    {" "}· {atrasadas.length} {atrasadas.length === 1 ? "atrasada" : "atrasadas"} ({brl(soma(atrasadas, (r) => r.valor_referencia))})
+                  </span>
+                )}
+              </p>
+            )}
+            <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-zinc-500">No mês todo</p>
+            <Linha rotulo="Faturas de cartão a pagar" valor={brl(resumo?.faturas_falta_pagar)} />
+            <Linha rotulo="Ainda falta sair no mês" valor={brl(resumo?.falta_sair_mes)} destaque />
+            <OQueE>{EXPLICACAO.faltaSair}</OQueE>
+            {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor === null) && (
+              <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado fica fora da estimativa até ser paga. Em Editar, informe o planejado.</p>
+            )}
+            {variaveisAbertas.some((r) => r.valor_previsto === null && r.ultimo_valor !== null) && (
+              <p className="mt-2 text-xs text-zinc-500">Conta variável sem valor planejado entra pelo último valor pago. Em Editar, informe o planejado.</p>
+            )}
+          </Card>
+        </div>
       )}
 
       {doMes.length === 0 ? (

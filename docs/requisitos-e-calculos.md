@@ -1,4 +1,4 @@
-# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.13)
+# TxS Finances — Requisitos, Cálculos e Modelo de Dados (v0.14)
 
 > Status: **aprovado; Fase 1 (MVP) concluída e em uso** · 10/12/2026
 > Arquivos: `supabase/migrations/` (modelo e cálculos, uma migration por mudança) · `supabase/tests/0001_calculos.sql` (335 verificações, incluindo bloqueios de regra e isolamento entre carteiras, todas passando)
@@ -17,6 +17,7 @@
 - v0.11: **Para confirmar** (RF27a). No dia do vencimento, a conta a pagar ou a parcela de dívida não paga vai para o topo do Início e da página do sino com **Confirmar pagamento** (data de hoje; vencida, a data é informada) e **Não confirmar**: "Não foi cobrada este mês" (sai do mês, do planejado e do disponível) ou "Lembrar amanhã". Os avisos de "vence amanhã" também podem ser confirmados. Tabela `ajustes_mes` e situação **não cobrada** (C14) (migration `confirmar_pagamentos`).
 - v0.12: **dívidas por acordo e parcelas, sem juros** (RF19, RF19a, C09). Saem a taxa de juros, a estimativa de juros do mês, os prazos pela tabela Price e o alerta "parcela não cobre os juros". Entram valor original (obrigatório) e valor do acordo (opcional: com ele o saldo conta a partir do acordo e aparece a economia), número de parcelas, parcelas já pagas antes e a contagem "3 de 10 pagas · faltam 7". Pagar dívida também pela opção **Dívida** em Lançamentos, que sugere a próxima parcela; Lançamentos mostra Despesas e Dívidas pagas separadas. As dívidas que já tinham parcela ganham o número de parcelas pelo acordo ÷ parcela (migrations `dividas_acordo_parcelas` e `dividas_valor_acordo`). Parcela marcada como não cobrada tem Desfazer em Dívidas.
 - v0.13: **comprovantes de pagamento** (RF11a), opcionais: foto ou PDF ao pagar conta ou dívida e no novo lançamento; depois, "Anexar comprovante" na lista de Lançamentos. Bucket privado `comprovantes` (até 4 MB por arquivo, 100 MB por carteira, só membros da carteira), aberto por URL assinada de 60 s (migration `comprovantes`). Sai o **Cancelar/Reativar** de lançamento: para tirar, Excluir. Todos os botões passam a ter o mesmo tamanho.
+- v0.14: **Início enxuto** (RF22, RF22a). O Início fica com Para confirmar, avisos, primeiros passos, saldo em contas, disponível para gastar e renda × saídas dos últimos 6 meses (sempre o mês de hoje, sem seletor). Cada tela ganha no topo um gráfico de 6 meses e, ao lado, o detalhe do mês (A receber, A pagar, Cartões, Dívidas, Metas, Lançamentos); o Planejamento ganha um resumo mais enxuto. Sai o "Ver detalhes do mês". Nenhuma regra de cálculo mudou, sem migration; o previsto de A receber e A pagar deixa de contar as contas não cobradas, como já fazia o resumo do mês.
 
 ---
 
@@ -116,8 +117,8 @@ Uma tela por mês (◀ mês ▶), no formato das abas Nov 2026, Dez 2026… da p
 - **RF21** Orçamento manual por mês: categorias, dívidas, metas e dinheiro livre de cada membro. O botão "copiar do mês anterior" é uma ação manual.
 
 ### Início (ex-Painel) e exportação
-- **RF22a** Gráficos no Início (renda × saídas dos últimos 6 meses, despesas por categoria e cartões por pessoa) e na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx), sempre com legenda escrita e a tabela dos valores.
-- **RF22** Início com o resumo do mês, indicadores, contas fixas e entradas pendentes, faturas, limite dos cartões, dívidas, metas, gastos por categoria e uso dos cartões por pessoa (com a cor).
+- **RF22a** Gráficos: no Início, renda × saídas dos últimos 6 meses; no topo de cada tela, um gráfico de 6 meses terminando no mês escolhido (A receber: previsto × recebido; A pagar: previsto × pago; Cartões: faturas × pago; Dívidas: planejado × pago; Metas: planejado × guardado; Lançamentos: receitas × despesas) e, no Planejamento, despesas por categoria gasto × planejado. Na exportação (filtro Gráficos: vetorial no pdf, imagem no xlsx). Sempre com legenda escrita, valor ao passar o mouse e a tabela dos valores.
+- **RF22** Início enxuto: só o que pede ação (Para confirmar, avisos, primeiros passos), saldo em contas, disponível para gastar e o gráfico. O detalhe de cada parte fica na sua tela, ao lado do gráfico: entradas em A receber; contas, faturas a pagar e "ainda falta sair" em A pagar; faturas e limite em Cartões; parcela do mês de cada dívida e indicadores de crédito em Dívidas; guardado no mês e reserva em Metas; resumo planejado × realizado, indicadores e patrimônio no Planejamento. Contas marcadas como não cobradas ficam fora do previsto.
 
 ### Aba Exportar
 - **RF23** Escolher o **período** (mês inicial → mês final) e o **formato**: xlsx ou pdf.
@@ -420,13 +421,13 @@ As caixinhas (tabela `previstos`) foram removidas pela migration `remover_caixin
 
 ## 7. Telas do MVP
 1. Login / cadastro e onboarding
-2. **Início** (avisos, disponível para gastar, sobra, ainda falta sair, renda × saídas, despesas por categoria, cartões com fatura, limite e uso por pessoa C12b, dívidas, metas e reservas; recolhido em "Ver detalhes do mês": resumo C17, entradas, indicadores C18 e posição C19)
-3. **Lançamentos** (lista + lançamento rápido)
-4. **Contas do mês** › A receber | A pagar (fixas, variáveis e avulsas; cadastro + visão do mês com os botões Receber e Pagar)
-5. **Cartões** (faturas por mês, separadas por titular; limite; as compras com "x/N" na cor de quem usou ficam no pop-up "Ver compras")
-6. **Planejamento** › Plano do mês (planejado × realizado de todos os blocos, C16, com o detalhe por categoria da C22)
-7. **Dívidas**
-8. **Metas** (metas e reservas)
+2. **Início** (Para confirmar, avisos, primeiros passos enquanto faltar algo, saldo em contas e disponível para gastar C19, renda × saídas dos últimos 6 meses C20)
+3. **Lançamentos** (no topo: receitas × despesas lançadas em 6 meses e os totais do mês; lista + lançamento rápido)
+4. **Contas do mês** › A receber | A pagar (no topo: previsto × recebido ou previsto × pago em 6 meses e o detalhe do mês; A pagar traz também as faturas a pagar e o "ainda falta sair" C17; fixas, variáveis e avulsas com os botões Receber e Pagar)
+5. **Cartões** (no topo: faturas × pago em 6 meses e as faturas do mês por cartão com o limite; faturas por mês, separadas por titular; as compras com "x/N" na cor de quem usou ficam no pop-up "Ver compras")
+6. **Planejamento** › Plano do mês (no topo: despesas por categoria gasto × planejado e o resumo planejado × realizado C17 com taxa de poupança, consumo essencial, contas fixas C18 e patrimônio C19; depois o planejado × realizado de todos os blocos, C16, com o detalhe por categoria da C22)
+7. **Dívidas** (no topo: planejado × pago em 6 meses e o mês de cada dívida, com saldo total, taxa de amortização e comprometimento com crédito C18)
+8. **Metas** (no topo: planejado × guardado em 6 meses e o mês, com o total guardado e quantos meses a reserva cobre C18; metas e reservas)
 9. **Configurações** › Membros | Contas bancárias | Cartões | Categorias | Histórico | Exportar (período + xlsx/pdf + filtros)
 10. **Ajuda** (Como usar), no bloco da conta; o sino dos avisos fica no topo do menu
 

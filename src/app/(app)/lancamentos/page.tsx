@@ -5,8 +5,12 @@ import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
 import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
 import { opcoesCategoria, opcoesConta, ROTULO_LANCAMENTO, ROTULO_NATUREZA_RECEITA } from "@/lib/cadastros";
-import { getCasa, getCategorias, getContas, getLancamentos, getSaldoDividas, type Lancamento } from "@/lib/dados";
-import { brl, competenciaDe, dataBR, hojeISO, mesParam, num } from "@/lib/format";
+import { ColunasDuplas } from "@/components/graficos";
+import {
+  getCasa, getCategorias, getContas, getLancamentos, getReceitasDespesasPeriodo, getSaldoDividas, type Lancamento,
+} from "@/lib/dados";
+import { brl, competenciaDe, dataBR, hojeISO, mesParam, nomeMes, num } from "@/lib/format";
+import { colunasLancamentos, ultimosMeses } from "@/lib/graficos-dados";
 import { SeletorMes } from "../seletor-mes";
 import { FormularioComprovante } from "@/components/comprovante";
 import { excluirLancamento, removerComprovante, salvarComprovante } from "./actions";
@@ -46,11 +50,13 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
   const competencia = competenciaDe(params.mes);
   const filtro = typeof params.tipo === "string" && FILTRAVEIS.has(params.tipo) ? params.tipo : "";
   const casa = await getCasa();
-  const [lancamentos, contas, categorias, dividas] = await Promise.all([
+  const meses = ultimosMeses(competencia);
+  const [lancamentos, contas, categorias, dividas, periodo] = await Promise.all([
     getLancamentos(casa.id, competencia),
     getContas(casa.id),
     getCategorias(casa.id),
     getSaldoDividas(casa.id),
+    getReceitasDespesasPeriodo(casa.id, meses[0], competencia),
   ]);
   const hoje = hojeISO();
   const opcoes: OpcoesLancamento = {
@@ -81,14 +87,31 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/lancamento
         <FormularioLancamento opcoes={opcoes} hoje={hoje} tipos={["despesa", "receita", "transferencia", "pagamento_divida"]} />
       </JanelaCadastro>
 
-      <Card titulo="Totais do mês">
-        <Linha rotulo="Receitas" valor={brl(total("receita"))} />
-        <Linha rotulo="Despesas" valor={brl(total("despesa"))} />
-        <Linha rotulo="Dívidas pagas" valor={brl(total("pagamento_divida"))} />
-        <p className="mt-2 text-xs text-zinc-500">
-          Só o que foi lançado aqui. Compras no cartão entram na fatura, em Cartões. Pagar dívida não é despesa: abate o saldo dela.
-        </p>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Receitas × despesas · 6 meses">
+          <ColunasDuplas
+            meses={colunasLancamentos(meses, periodo)}
+            series={["Receitas", "Despesas"]}
+            diferenca={{ rotulo: "Diferença", alertaSeNegativa: true }}
+            vazio="Ainda não há receitas nem despesas lançadas nestes meses."
+          />
+        </Card>
+        <Card titulo={`Totais de ${nomeMes(competencia)}`}>
+          <Linha rotulo="Receitas" valor={brl(total("receita"))} />
+          <Linha rotulo="Despesas" valor={brl(total("despesa"))} />
+          <Linha rotulo="Receitas − despesas" valor={brl(total("receita") - total("despesa"))} destaque
+            negativo={total("receita") - total("despesa") < 0} />
+          <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+            <Linha rotulo="Dívidas pagas" valor={brl(total("pagamento_divida"))} />
+            <Linha rotulo="Faturas pagas" valor={brl(total("pagamento_fatura"))} />
+            <Linha rotulo="Guardado em metas" valor={brl(total("aporte_meta") - total("resgate_meta"))} />
+            <Linha rotulo="Transferências" valor={brl(total("transferencia"))} />
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">
+            Só o que foi lançado. Compras no cartão entram na fatura, em Cartões. Pagar dívida ou fatura e guardar em meta não é despesa.
+          </p>
+        </Card>
+      </div>
 
 
       <Card titulo={`Lançamentos do mês (${lista.length})`}>

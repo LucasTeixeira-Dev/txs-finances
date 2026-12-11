@@ -1,5 +1,5 @@
 import { brl } from "@/lib/format";
-import { escala, rotuloEixo, type MesColunas, type Medidor } from "@/lib/graficos";
+import { escala, rotuloEixo, type ColunaDupla, type MesColunas, type Medidor } from "@/lib/graficos";
 
 /**
  * Gráficos da tela, em HTML/CSS: se ajustam a qualquer largura (celular ou computador) e seguem o modo escuro.
@@ -38,20 +38,48 @@ export function ListaMedidores({ itens, vazio }: { itens: Medidor[]; vazio: stri
   );
 }
 
-/** Colunas agrupadas: renda × saídas por mês, uma escala só, com a tabela logo abaixo. */
+/** Colunas agrupadas: renda × saídas por mês (Início). */
 export function ColunasMeses({ meses }: { meses: MesColunas[] }) {
-  if (!meses.some((m) => m.renda !== 0 || m.saidas !== 0)) {
-    return <p className="text-sm text-zinc-500">Ainda não há renda nem saídas nestes meses.</p>;
+  return (
+    <ColunasDuplas
+      meses={meses.map((m) => ({ rotulo: m.rotulo, a: m.renda, b: m.saidas }))}
+      series={["Renda", "Saídas"]}
+      diferenca={{ rotulo: "Sobra", alertaSeNegativa: true }}
+      vazio="Ainda não há renda nem saídas nestes meses."
+    />
+  );
+}
+
+type PropsColunas = {
+  meses: ColunaDupla[];
+  /** nomes das duas séries, na ordem das cores (1ª verde, 2ª laranja) */
+  series: [string, string];
+  vazio: string;
+  /** coluna extra da tabela com a − b (ex.: Sobra, Falta); em vermelho quando negativa, se pedir */
+  diferenca?: { rotulo: string; alertaSeNegativa?: boolean };
+};
+
+/**
+ * Colunas agrupadas de duas séries por mês (planejado × feito, renda × saídas), uma escala só,
+ * legenda em cima, o valor de cada mês ao passar o mouse e a tabela logo abaixo.
+ */
+export function ColunasDuplas({ meses, series: [nomeA, nomeB], vazio, diferenca }: PropsColunas) {
+  if (!meses.some((m) => m.a !== 0 || m.b !== 0)) {
+    return <p className="text-sm text-zinc-500">{vazio}</p>;
   }
-  const { topo, marcas } = escala(Math.max(0, ...meses.flatMap((m) => [m.renda, m.saidas])));
+  const { topo, marcas } = escala(Math.max(0, ...meses.flatMap((m) => [m.a, m.b])));
   const altura = (v: number) => `${(Math.max(0, v) / topo) * 100}%`;
+  const dica = (m: ColunaDupla) =>
+    `${m.rotulo}: ${nomeA.toLowerCase()} ${brl(m.a)} · ${nomeB.toLowerCase()} ${brl(m.b)}` +
+    (diferenca ? ` · ${diferenca.rotulo.toLowerCase()} ${brl(m.a - m.b)}` : "");
   return (
     <figure className="flex flex-col gap-3">
       <div className="flex gap-4 text-xs text-zinc-600 dark:text-zinc-400" aria-hidden>
-        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SERIE1}`} />Renda</span>
-        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SERIE2}`} />Saídas</span>
+        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SERIE1}`} />{nomeA}</span>
+        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SERIE2}`} />{nomeB}</span>
       </div>
-      <div className="flex gap-2" role="img" aria-label={`Renda e saídas de ${meses[0]?.rotulo ?? ""} a ${meses.at(-1)?.rotulo ?? ""}. Valores na tabela abaixo.`}>
+      <div className="flex gap-2" role="img"
+        aria-label={`${nomeA} e ${nomeB.toLowerCase()} de ${meses[0]?.rotulo ?? ""} a ${meses.at(-1)?.rotulo ?? ""}. Valores na tabela abaixo.`}>
         {/* eixo */}
         <div className="relative h-44 w-10 shrink-0 text-[10px] tabular-nums text-zinc-500">
           {marcas.map((v) => (
@@ -68,10 +96,9 @@ export function ColunasMeses({ meses }: { meses: MesColunas[] }) {
             ))}
             <div className="absolute inset-0 flex items-end justify-around">
               {meses.map((m) => (
-                <div key={m.rotulo} className="flex h-full items-end gap-0.5"
-                  title={`${m.rotulo}: renda ${brl(m.renda)} · saídas ${brl(m.saidas)} · sobra ${brl(m.renda - m.saidas)}`}>
-                  <span className={`block w-3 rounded-t sm:w-5 ${SERIE1}`} style={{ height: altura(m.renda) }} />
-                  <span className={`block w-3 rounded-t sm:w-5 ${SERIE2}`} style={{ height: altura(m.saidas) }} />
+                <div key={m.rotulo} className="flex h-full items-end gap-0.5" title={dica(m)}>
+                  <span className={`block w-3 rounded-t sm:w-5 ${SERIE1}`} style={{ height: altura(m.a) }} />
+                  <span className={`block w-3 rounded-t sm:w-5 ${SERIE2}`} style={{ height: altura(m.b) }} />
                 </div>
               ))}
             </div>
@@ -85,13 +112,18 @@ export function ColunasMeses({ meses }: { meses: MesColunas[] }) {
         <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">Ver em tabela</summary>
         <table className="mt-2 w-full text-right tabular-nums">
           <thead className="text-xs text-zinc-500">
-            <tr><th className="text-left font-medium">Mês</th><th className="font-medium">Renda</th><th className="font-medium">Saídas</th><th className="font-medium">Sobra</th></tr>
+            <tr>
+              <th className="text-left font-medium">Mês</th><th className="font-medium">{nomeA}</th><th className="font-medium">{nomeB}</th>
+              {diferenca && <th className="font-medium">{diferenca.rotulo}</th>}
+            </tr>
           </thead>
           <tbody>
             {meses.map((m) => (
               <tr key={m.rotulo} className="border-t border-zinc-200 dark:border-zinc-800">
-                <td className="py-1 text-left">{m.rotulo}</td><td>{brl(m.renda)}</td><td>{brl(m.saidas)}</td>
-                <td className={m.renda - m.saidas < 0 ? "text-red-700 dark:text-red-400" : ""}>{brl(m.renda - m.saidas)}</td>
+                <td className="py-1 text-left">{m.rotulo}</td><td>{brl(m.a)}</td><td>{brl(m.b)}</td>
+                {diferenca && (
+                  <td className={diferenca.alertaSeNegativa && m.a - m.b < 0 ? "text-red-700 dark:text-red-400" : ""}>{brl(m.a - m.b)}</td>
+                )}
               </tr>
             ))}
           </tbody>

@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { BotaoAcao, FormularioItemValor, type GrupoOpcoes } from "@/components/formularios";
 import { JanelaCadastro } from "@/components/janela";
+import { ListaMedidores } from "@/components/graficos";
 import { ALVO_DO_BLOCO, EditarPlanejado, type AlvoOrcamento } from "@/components/planejado";
 import { Card, Carregando, Etiqueta, Expansivel, Linha, OQueE } from "@/components/ui";
 import { copiarOrcamento, planejarItem } from "@/lib/acoes-orcamento";
 import { ROTULO_ORCAMENTO } from "@/lib/cadastros";
 import {
-  getCasa, getCategorias, getGastosItens, getGastosMes, getMembros, getOrcamentoMes, getResumoMes, getSaldoDividas, getSaldoMetas,
-  type GastoItem, type LinhaOrcamento, type SituacaoOrcamento,
+  getCasa, getCategorias, getGastosItens, getGastosMes, getIndicadores, getMembros, getOrcamentoMes, getPosicao, getResumoMes,
+  getSaldoDividas, getSaldoMetas, type GastoItem, type LinhaOrcamento, type SituacaoOrcamento,
 } from "@/lib/dados";
 import { EXPLICACAO } from "@/lib/explicacoes";
+import { medidoresGastos } from "@/lib/graficos-dados";
 import { brl, competenciaDe, dataBR, nomeMes, num, pct, somarMeses } from "@/lib/format";
 import { SeletorMes } from "../seletor-mes";
 
@@ -34,18 +36,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/planejamen
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
-  const [resumo, linhas, gastos, itens, categorias, dividas, metas, membros] = await Promise.all([
+  const [resumo, linhas, gastos, itens, categorias, dividas, metas, membros, indicadores, posicao] = await Promise.all([
     getResumoMes(casa.id, competencia), getOrcamentoMes(casa.id, competencia), getGastosMes(casa.id, competencia),
     getGastosItens(casa.id, competencia), getCategorias(casa.id), getSaldoDividas(casa.id), getSaldoMetas(casa.id),
-    getMembros(casa.id),
+    getMembros(casa.id), getIndicadores(casa.id, competencia), getPosicao(casa.id),
   ]);
 
   const doBloco = (bloco: LinhaOrcamento["bloco"]) => linhas.filter((l) => l.bloco === bloco);
   const linhaPorRef = new Map(linhas.map((o) => [`${o.bloco}:${o.ref_id}`, o]));
   const saldoDivida = new Map(dividas.map((d) => [d.id, d.saldo]));
   const saldoMeta = new Map(metas.map((m) => [m.id, m.saldo]));
-  const sobra = num(resumo?.sobra) ?? 0;
-  const sobraPlanejada = num(resumo?.sobra_planejada) ?? 0;
 
   // Itens que ainda não aparecem no mês (sem planejado, valor automático nem realizado) podem ser planejados aqui
   const presentes = new Set(linhas.map((l) => `${ALVO_DO_BLOCO[l.bloco]}:${l.ref_id}`));
@@ -62,52 +62,53 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/planejamen
     <>
       <SeletorMes caminho="/planejamento" competencia={competencia} />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Destaque rotulo="Entradas do mês" valor={brl(resumo?.renda)} />
-        <Destaque rotulo="Sobra do mês" valor={brl(resumo?.sobra)} negativo={sobra < 0} ajuda={EXPLICACAO.sobra} />
-        <Destaque rotulo="Ainda falta sair neste mês" valor={brl(resumo?.falta_sair_mes)} ajuda={EXPLICACAO.faltaSair} />
+      <div className="flex flex-col items-start gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          <BotaoAcao acao={copiarOrcamento.bind(null, competencia)} rotulo={`Copiar planejado de ${nomeMes(somarMeses(competencia, -1))}`} />
+          <JanelaCadastro rotulo="Planejar outro item" titulo="Planejar outro item">
+            <FormularioItemValor
+              acao={planejarItem.bind(null, competencia)}
+              grupos={grupos}
+              rotuloItem="Item"
+              rotuloValor="Planejado do mês (R$)"
+              botao="Planejar"
+            />
+          </JanelaCadastro>
+        </div>
+        <p className="text-xs text-zinc-500">
+          Copiar traz só o que ainda não foi planejado neste mês; nada é copiado sozinho. Cada linha abaixo tem
+          &ldquo;Ajustar planejado&rdquo; para mudar o valor só deste mês.
+        </p>
       </div>
 
-      <Card titulo="Planejado × realizado do mês">
-        <div className="grid gap-x-8 sm:grid-cols-2">
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Planejado</p>
-            <Linha rotulo="Renda" valor={brl(resumo?.renda_planejada)} />
-            <Linha rotulo="(−) Consumo" valor={brl(resumo?.consumo_planejado)} />
-            <Linha rotulo="(−) Dívidas" valor={brl(resumo?.dividas_planejadas)} />
-            <Linha rotulo="(−) Metas" valor={brl(resumo?.metas_planejadas)} />
-            <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.livre_planejado)} />
-            <Linha rotulo="= Sobra planejada" valor={brl(resumo?.sobra_planejada)} destaque negativo={sobraPlanejada < 0} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Despesas por categoria · gasto × planejado">
+          <ListaMedidores itens={medidoresGastos(gastos)} vazio="Nenhum gasto nem planejamento neste mês." />
+        </Card>
+        <Card titulo={`Resumo de ${nomeMes(competencia)}`}>
+          <table className="w-full text-sm tabular-nums">
+            <thead className="text-xs text-zinc-500">
+              <tr><th className="sr-only">Item</th><th className="text-right font-medium">Planejado</th><th className="text-right font-medium">Realizado</th></tr>
+            </thead>
+            <tbody>
+              <LinhaResumo rotulo="Renda" plan={resumo?.renda_planejada} real={resumo?.renda} />
+              <LinhaResumo rotulo="(−) Consumo" plan={resumo?.consumo_planejado} real={resumo?.consumo} />
+              <LinhaResumo rotulo="(−) Dívidas" plan={resumo?.dividas_planejadas} real={resumo?.dividas_pagas} />
+              <LinhaResumo rotulo="(−) Metas" plan={resumo?.metas_planejadas} real={resumo?.guardado_metas} />
+              <LinhaResumo rotulo="(−) Investido" real={resumo?.investido} />
+              <LinhaResumo rotulo="(−) Dinheiro livre" plan={resumo?.livre_planejado} real={resumo?.dinheiro_livre} />
+              <LinhaResumo rotulo="= Sobra" plan={resumo?.sobra_planejada} real={resumo?.sobra} destaque />
+            </tbody>
+          </table>
+          <OQueE>{EXPLICACAO.sobra}</OQueE>
+          <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+            <Linha rotulo="Taxa de poupança" valor={pct(indicadores?.taxa_poupanca)} />
+            <Linha rotulo="Consumo essencial" valor={pct(indicadores?.pct_essencial)} />
+            <Linha rotulo="Comprometimento com contas fixas" valor={pct(indicadores?.comprometimento_fixas)} />
+            <Linha rotulo="Patrimônio líquido hoje" valor={brl(posicao?.patrimonio_liquido)} negativo={(num(posicao?.patrimonio_liquido) ?? 0) < 0} />
           </div>
-          <div>
-            <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-zinc-500 sm:mt-0">Realizado</p>
-            <Linha rotulo="Renda" valor={brl(resumo?.renda)} />
-            <Linha rotulo="(−) Consumo" valor={brl(resumo?.consumo)} />
-            <Linha rotulo="(−) Dívidas pagas" valor={brl(resumo?.dividas_pagas)} />
-            <Linha rotulo="(−) Guardado em metas" valor={brl(resumo?.guardado_metas)} />
-            <Linha rotulo="(−) Dinheiro livre" valor={brl(resumo?.dinheiro_livre)} />
-            <Linha rotulo="= Sobra" valor={brl(resumo?.sobra)} destaque negativo={sobra < 0} />
-          </div>
-        </div>
-        <div className="mt-4 flex flex-col items-start gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <div className="flex flex-wrap items-start gap-2">
-            <BotaoAcao acao={copiarOrcamento.bind(null, competencia)} rotulo={`Copiar planejado de ${nomeMes(somarMeses(competencia, -1))}`} />
-            <JanelaCadastro rotulo="Planejar outro item" titulo="Planejar outro item">
-              <FormularioItemValor
-                acao={planejarItem.bind(null, competencia)}
-                grupos={grupos}
-                rotuloItem="Item"
-                rotuloValor="Planejado do mês (R$)"
-                botao="Planejar"
-              />
-            </JanelaCadastro>
-          </div>
-          <p className="text-xs text-zinc-500">
-            Copiar traz só o que ainda não foi planejado neste mês; nada é copiado sozinho. Cada linha abaixo tem
-            &ldquo;Ajustar planejado&rdquo; para mudar o valor só deste mês.
-          </p>
-        </div>
-      </Card>
+        </Card>
+      </div>
 
       <Card titulo="Receitas">
         {doBloco("receitas").length === 0 ? <Vazio>Nada planejado nem recebido neste mês.</Vazio> : (
@@ -199,13 +200,17 @@ function definido(o: LinhaOrcamento): string {
   return num(o.planejado_padrao) !== null ? "automaticamente" : "—";
 }
 
-function Destaque({ rotulo, valor, negativo = false, ajuda }: { rotulo: string; valor: string; negativo?: boolean; ajuda?: string }) {
+/** Uma linha do resumo do mês: planejado e realizado lado a lado (sem planejado: "—"). */
+function LinhaResumo({ rotulo, plan, real, destaque = false }: {
+  rotulo: string; plan?: string | number | null; real?: string | number | null; destaque?: boolean;
+}) {
+  const vermelho = (v: string | number | null | undefined) => destaque && (num(v) ?? 0) < 0 ? "text-red-700 dark:text-red-400" : "";
   return (
-    <Card>
-      <p className="text-sm text-zinc-500">{rotulo}</p>
-      <p className={`mt-1 text-2xl font-bold tabular-nums ${negativo ? "text-red-700 dark:text-red-400" : ""}`}>{valor}</p>
-      {ajuda && <OQueE>{ajuda}</OQueE>}
-    </Card>
+    <tr className={`border-t border-zinc-200 dark:border-zinc-800 ${destaque ? "font-semibold" : ""}`}>
+      <th scope="row" className="py-1.5 text-left font-normal">{destaque ? <strong>{rotulo}</strong> : rotulo}</th>
+      <td className={`text-right ${vermelho(plan)}`}>{plan === undefined ? "—" : brl(plan)}</td>
+      <td className={`text-right ${vermelho(real)}`}>{brl(real)}</td>
+    </tr>
   );
 }
 

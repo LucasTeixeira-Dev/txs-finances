@@ -138,8 +138,8 @@ export default function PaginaComoUsar() {
             pago na hora, uma transferência entre contas ou para o dinheiro livre de cada um. Com data futura, ele fica{" "}
             <strong>Agendado</strong> e só mexe no saldo quando a data chegar. Conta que ainda vai vencer (ex.: o IPVA do mês
             que vem) fica melhor como <strong>avulsa</strong> em A pagar: assim ela ganha o aviso de vencimento. Lançou
-            errado? Use <strong>Editar</strong> ou <strong>Excluir</strong>. O card <strong>Totais do mês</strong> mostra
-            Receitas, Despesas e Dívidas pagas separados. Para guardar o recibo, anexe o <strong>comprovante</strong> ao
+            errado? Use <strong>Editar</strong> ou <strong>Excluir</strong>. No topo, o gráfico de receitas × despesas dos
+            últimos 6 meses e o card <strong>Totais</strong> do mês, com dívidas, faturas, metas e transferências separadas. Para guardar o recibo, anexe o <strong>comprovante</strong> ao
             lançar ou depois, em <strong>Anexar comprovante</strong>; o <strong>📎 Ver comprovante</strong> abre o arquivo.
           </Passo>
         </Passos>
@@ -194,7 +194,7 @@ export default function PaginaComoUsar() {
           <Item><strong>Resgatar:</strong> devolve o dinheiro para a conta.</Item>
           <Item><strong>O que a tela mostra:</strong> o % atingido, <strong>quanto guardar por mês</strong> para chegar na data e a
             previsão de quando termina.</Item>
-          <Item><strong>Reserva de emergência:</strong> marque uma meta como reserva. O Início (em Ver detalhes do mês) mostra
+          <Item><strong>Reserva de emergência:</strong> marque uma meta como reserva. O topo da tela Metas mostra
             quantos meses de gastos essenciais ela cobre. Um bom objetivo é de 3 a 6 meses.</Item>
           <Item><strong>Meta ou planejamento?</strong> O planejamento diz quanto vocês pretendem <strong>gastar</strong>. A meta
             guarda dinheiro que <strong>não é para gastar</strong>.</Item>
@@ -206,20 +206,27 @@ export default function PaginaComoUsar() {
           Exemplo: a Ana e o Leo têm R$ 5.000 na conta. Desse valor, R$ 1.000 estão guardados na reserva. A fatura de R$ 1.200
           vence dia 10 e a luz (uns R$ 150) ainda não foi paga.
         </p>
+        <p className="mb-3">
+          O Início mostra só o essencial: o que pede ação, dois números de hoje e o gráfico de renda × saídas dos últimos 6 meses.
+          O detalhe de cada parte fica na sua tela, sempre no topo: um gráfico de 6 meses à esquerda e o mês à direita.
+        </p>
         <ul className="flex flex-col gap-2">
-          <Item><strong>Disponível para gastar:</strong> o que dá para gastar até o fim do mês sem faltar para nada. No exemplo:
+          <Item><strong>Saldo em contas (Início):</strong> a soma de hoje das contas do pote, sem o dinheiro livre de cada um.
+            No exemplo: <strong>R$ 5.000</strong>.</Item>
+          <Item><strong>Disponível para gastar (Início):</strong> o que dá para gastar até o fim do mês sem faltar para nada. No exemplo:
             5.000 − 1.000 (reserva) − 1.200 (fatura) − 150 (luz) = <strong>R$ 2.650</strong>.</Item>
-          <Item><strong>Sobra do mês:</strong> quanto entrou menos o que foi gasto no mês (o cartão conta no mês da fatura).
+          <Item><strong>Sobra do mês (Planejamento):</strong> quanto entrou menos o que foi gasto no mês (o cartão conta no mês da fatura).
             Dívidas pagas, o que foi guardado em metas, investimentos e o dinheiro livre também saem da sobra.</Item>
-          <Item><strong>Sobra de caixa:</strong> a mesma conta, mas usando as faturas <strong>pagas de fato</strong>. A diferença
-            entre as duas sobras são as faturas que ainda não foram pagas.</Item>
-          <Item><strong>Ainda falta sair:</strong> o que foi planejado para o mês e ainda não aconteceu.</Item>
-          <Item><strong>Patrimônio:</strong> tudo o que vocês têm nas contas, menos todas as faturas em aberto (incluindo as
+          <Item><strong>Ainda falta sair (A pagar):</strong> o que foi planejado para o mês e ainda não aconteceu, mais as faturas em aberto.</Item>
+          <Item><strong>Patrimônio (Planejamento):</strong> tudo o que vocês têm nas contas, menos todas as faturas em aberto (incluindo as
             parcelas futuras) e o saldo das dívidas.</Item>
-          <Item><strong>Limite do cartão:</strong> uma compra parcelada ocupa o limite <strong>inteiro</strong> na hora e vai
+          <Item><strong>Limite do cartão (Cartões):</strong> uma compra parcelada ocupa o limite <strong>inteiro</strong> na hora e vai
             liberando conforme vocês pagam as faturas.</Item>
+          <Item><strong>Gráficos de 6 meses:</strong> previsto × recebido (A receber), previsto × pago (A pagar), faturas × pago
+            (Cartões), planejado × pago (Dívidas), planejado × guardado (Metas) e receitas × despesas (Lançamentos). Passe o
+            mouse numa coluna para ver os valores ou abra <strong>Ver em tabela</strong>.</Item>
         </ul>
-        <p className="mt-3">Cada número do Início tem um <strong>O que é isso?</strong> embaixo, com a explicação curta.</p>
+        <p className="mt-3">Os números principais têm um <strong>O que é isso?</strong> embaixo, com a explicação curta.</p>
       </Secao>
 
       <Secao n={9}>
@@ -228,7 +235,7 @@ export default function PaginaComoUsar() {
             Lançar compras de cartão e Pix, com a data real, e responder o <strong>Para confirmar</strong> do Início.
           </Rotina>
           <Rotina quando="Toda semana · 10 minutos">
-            Abrir o Início juntos: o que vence, a sobra do mês e o limite dos cartões.
+            Abrir juntos o Início (o que vence e o disponível), A pagar e Cartões (faturas e limite) e o Planejamento (a sobra do mês).
           </Rotina>
           <Rotina quando="Quando a fatura fechar">
             Abrir <strong>Ver compras</strong>, conferir com o app do banco, lançar o que faltou e pagar a fatura.
@@ -367,7 +374,7 @@ const SECOES = [
   { id: "planejar", titulo: "Planejar o mês" },
   { id: "dividas", titulo: "Dívidas" },
   { id: "metas", titulo: "Metas e reserva" },
-  { id: "numeros", titulo: "Entendendo os números do Início" },
+  { id: "numeros", titulo: "Entendendo os números" },
   { id: "rotina", titulo: "Rotina recomendada" },
   { id: "perguntas", titulo: "Perguntas rápidas" },
 ] as const;

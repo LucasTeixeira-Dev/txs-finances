@@ -272,6 +272,22 @@ export async function getLancamentos(casaId: string, competencia: string): Promi
   return (data ?? []) as Lancamento[];
 }
 
+/** Receitas e despesas efetivadas de um intervalo de meses (só competência, tipo e valor): o gráfico de Lançamentos. */
+export async function getReceitasDespesasPeriodo(casaId: string, de: string, ate: string) {
+  const supabase = await createClient();
+  const linhas: { competencia: string; tipo: TipoLancamento; valor: Numero }[] = [];
+  // em páginas de 1000 (o limite de linhas por consulta da API)
+  for (let inicio = 0; ; inicio += 1000) {
+    const { data, error } = await supabase.from("lancamentos").select("competencia, tipo, valor")
+      .eq("casa_id", casaId).eq("status", "efetivado").in("tipo", ["receita", "despesa"])
+      .gte("competencia", de).lte("competencia", ate)
+      .order("id").range(inicio, inicio + 999);
+    if (error) throw new Error("Não foi possível carregar os lançamentos dos últimos meses.");
+    linhas.push(...((data ?? []) as typeof linhas));
+    if ((data ?? []).length < 1000) return linhas;
+  }
+}
+
 /** Tipo de uma conta a pagar ou a receber: fixa (mesmo valor), variável (valor muda) ou avulsa (uma vez só). */
 export type NaturezaRecorrencia = "fixa" | "variavel" | "avulsa";
 
@@ -293,6 +309,19 @@ export type RecorrenciaMes = {
   /** dados do cadastro (para editar, reajustar e remover) */
   cadastro: Recorrencia;
 };
+
+/**
+ * Só os valores das contas de vários meses (sem o cadastro), em paralelo: o gráfico de 6 meses de A pagar.
+ * Um array por competência, na mesma ordem.
+ */
+export async function getValoresContasMeses(casaId: string, competencias: string[], tipo: "receita" | "despesa") {
+  const supabase = await createClient();
+  const meses = await Promise.all(competencias.map((c) =>
+    supabase.rpc("fn_recorrencias_mes", { p_casa: casaId, p_mes: c }).select("tipo, situacao, valor_referencia, valor_realizado")));
+  if (meses.some((m) => m.error)) throw new Error("Não foi possível carregar as contas dos últimos meses.");
+  return meses.map((m) => ((m.data ?? []) as Pick<RecorrenciaMes, "tipo" | "situacao" | "valor_referencia" | "valor_realizado">[])
+    .filter((r) => r.tipo === tipo));
+}
 
 /** C15 · Contas do mês › A receber. */
 export type EntradaMes = {
@@ -554,6 +583,11 @@ async function rpcUmaLinha<T>(funcao: string, args: Record<string, unknown>): Pr
 /** C17 · resumo do mês */
 export function getResumoMes(casaId: string, competencia: string) {
   return rpcUmaLinha<ResumoMes>("fn_resumo_mes", { p_casa: casaId, p_mes: competencia });
+}
+
+/** O resumo (C17) de vários meses, em paralelo: os gráficos de 6 meses de cada tela. */
+export function getResumoMeses(casaId: string, competencias: string[]) {
+  return Promise.all(competencias.map((c) => getResumoMes(casaId, c)));
 }
 
 /** C18 · indicadores do mês */

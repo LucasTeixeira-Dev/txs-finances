@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BotaoExcluir } from "@/components/formularios";
 import { BotaoDesfazerNaoCobrada, FormularioPagamento } from "@/components/recorrencias";
-import { Card, Carregando, Etiqueta, Expansivel } from "@/components/ui";
+import { ColunasDuplas } from "@/components/graficos";
+import { Card, Carregando, Etiqueta, Expansivel, Linha } from "@/components/ui";
 import { desfazerNaoCobrada } from "@/lib/acoes-confirmar";
 import { opcoesConta, ROTULO_HISTORICO_DIVIDA, TIPOS_CREDOR } from "@/lib/cadastros";
 import {
-  getCasa, getContas, getDividas, getDividasNaoCobradas, getHistoricoDividas, getSaldoDividas,
+  getCasa, getContas, getDividas, getDividasNaoCobradas, getHistoricoDividas, getIndicadores, getResumoMeses, getSaldoDividas,
   type Divida, type HistoricoDivida, type SaldoDivida,
 } from "@/lib/dados";
+import { colunasResumo, ultimosMeses } from "@/lib/graficos-dados";
 import { brl, dataBR, hojeISO, mesAtual, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
 import { excluirDivida, excluirMovimento, pagarDivida } from "./actions";
 import { FormularioDivida } from "./formulario";
@@ -32,20 +34,61 @@ async function Conteudo() {
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const casa = await getCasa();
   const mes = mesAtual();
-  const [saldos, cadastros, historico, contas, naoCobradas] = await Promise.all([
+  const meses = ultimosMeses(mes);
+  const [saldos, cadastros, historico, contas, naoCobradas, resumos, indicadores] = await Promise.all([
     getSaldoDividas(casa.id), getDividas(casa.id), getHistoricoDividas(casa.id), getContas(casa.id), getDividasNaoCobradas(casa.id, mes),
+    getResumoMeses(casa.id, meses), getIndicadores(casa.id, mes),
   ]);
   const hoje = hojeISO();
   const ctx: Ctx = { hoje, mes, naoCobradas, contas: opcoesConta(contas), cadastro: new Map(cadastros.map((d) => [d.id, d])), historico };
   const abertas = saldos.filter((d) => !d.quitada);
   const quitadas = saldos.filter((d) => d.quitada);
+  const resumo = resumos.at(-1) ?? null;
+  const faltaNoMes = Math.max(0, (num(resumo?.dividas_planejadas) ?? 0) - (num(resumo?.dividas_pagas) ?? 0));
+  // Pago neste mês, por dívida (pela data do pagamento)
+  const pagoNoMes = new Map<string, number>();
+  for (const h of historico) {
+    if (h.origem === "lancamento" && h.data.slice(0, 7) === mes.slice(0, 7)) {
+      pagoNoMes.set(h.divida_id, (pagoNoMes.get(h.divida_id) ?? 0) + (num(h.valor) ?? 0));
+    }
+  }
+  const saldoTotal = abertas.reduce((t, d) => t + (num(d.saldo) ?? 0), 0);
 
   return (
     <>
-
       <JanelaCadastro rotulo="Nova dívida">
         <FormularioDivida hoje={hoje} />
       </JanelaCadastro>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Planejado × pago · 6 meses">
+          <ColunasDuplas
+            meses={colunasResumo(meses, resumos, (r) => [r.dividas_planejadas, r.dividas_pagas])}
+            series={["Planejado", "Pago"]}
+            vazio="Ainda não há pagamentos nem planejamento de dívidas nestes meses."
+          />
+        </Card>
+        <Card titulo={`Dívidas em ${nomeMes(mes)}`}>
+          <Linha rotulo="Planejado no mês" valor={brl(resumo?.dividas_planejadas)} />
+          <Linha rotulo="Pago no mês" valor={brl(resumo?.dividas_pagas)} />
+          <Linha rotulo="Falta pagar no mês" valor={brl(faltaNoMes)} destaque />
+          {abertas.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-2 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+              {abertas.map((d) => <ParcelaDoMes key={d.id} d={d} pago={pagoNoMes.get(d.id) ?? 0} naoCobrada={naoCobradas.has(d.id)} />)}
+            </ul>
+          )}
+          <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+            <Linha rotulo="Saldo de todas em aberto" valor={brl(saldoTotal)} />
+            <Linha rotulo="Taxa de amortização" valor={pct(indicadores?.taxa_amortizacao)} />
+            <Linha
+              rotulo={`Comprometimento com crédito${indicadores?.alerta_credito ? " · acima de 30%" : ""}`}
+              valor={pct(indicadores?.comprometimento_credito)}
+              negativo={Boolean(indicadores?.alerta_credito)}
+            />
+          </div>
+        </Card>
+      </div>
+
       <Card titulo={`Em aberto (${abertas.length})`}>
         {abertas.length === 0 ? <p className="text-sm text-zinc-500">Nenhuma dívida em aberto. 🎉</p> : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">{abertas.map((d) => <ItemDivida key={d.id} d={d} ctx={ctx} />)}</ul>
@@ -59,6 +102,25 @@ async function Conteudo() {
         </Card>
       )}
     </>
+  );
+}
+
+/** Uma linha por dívida em aberto no detalhe do mês: quanto foi pago neste mês e a situação da parcela. */
+function ParcelaDoMes({ d, pago, naoCobrada }: { d: SaldoDivida; pago: number; naoCobrada: boolean }) {
+  const parcela = d.num_parcelas !== null ? num(d.parcela_combinada) : null;
+  const situacao = naoCobrada ? "Não cobrada"
+    : parcela !== null ? (pago >= parcela ? "Paga" : pago > 0 ? "Paga em parte" : "Pendente")
+    : pago > 0 ? "Pagou no mês" : null;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <span className="flex flex-wrap items-center gap-2">
+        {d.credor}
+        {situacao && <Etiqueta>{situacao}</Etiqueta>}
+      </span>
+      <span className="tabular-nums">
+        {parcela !== null ? <>{brl(pago)} <span className="text-xs text-zinc-500">de {brl(parcela)}</span></> : brl(pago)}
+      </span>
+    </li>
   );
 }
 

@@ -1,5 +1,7 @@
 /** Explicações curtas dos números principais (o "O que é isso?"). Mesmas palavras em todas as telas. */
 export const EXPLICACAO = {
+  saldoContas:
+    "A soma de hoje de todas as contas ativas do pote (conta corrente, poupança, investimento, dinheiro), sem as contas de dinheiro livre de cada um. Inclui o que está separado para metas e ainda não desconta as faturas em aberto.",
   disponivel:
     "Quanto ainda dá para gastar sem faltar para o que já está combinado: o saldo das contas da carteira, menos o que está guardado em metas, as faturas e contas que ainda vencem neste mês e o planejado para dívidas, metas e dinheiro livre que ainda não foi feito.",
   sobra:

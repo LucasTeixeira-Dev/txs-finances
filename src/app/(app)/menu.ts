@@ -14,7 +14,10 @@ export const ABAS: readonly { href: string; rotulo: string; tambem?: readonly st
   { href: "/configuracoes", rotulo: "Configurações" },
 ];
 
-/** Telas que mostram um mês (?mes=AAAA-MM): ao trocar entre elas, o mês escolhido vai junto. */
+/**
+ * Telas que mostram um mês (?mes=AAAA-MM): ao trocar entre elas, o mês escolhido vai junto.
+ * O Início mostra sempre o de hoje, mas fica na lista para o mês escolhido não se perder ao passar por ele.
+ */
 export const TELAS_COM_MES = ["/painel", "/lancamentos", "/contas", "/cartoes", "/planejamento"] as const;
 
 /** A tela mostra um mês? (Início, Lançamentos, Contas do mês, Cartões, Planejamento e as sub-abas delas) */

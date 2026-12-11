@@ -5,11 +5,13 @@ import { BotaoExcluir } from "@/components/formularios";
 import { FormularioPagamento } from "@/components/recorrencias";
 import { Card, Carregando, Etiqueta, Expansivel, Linha, BlocoGrupo } from "@/components/ui";
 import { agruparPorTitular, opcoesCategoria, opcoesConta, ROTULO_FATURA } from "@/lib/cadastros";
+import { ColunasDuplas } from "@/components/graficos";
 import {
-  getCartoes, getCasa, getCategorias, getCompras, getContas, getFaturasMes, getMembros, getParcelasMes, getUsoPorPessoa,
-  getUsuario, type Cartao, type Compra, type Fatura, type Parcela,
+  getCartoes, getCasa, getCategorias, getCompras, getContas, getFaturasMes, getMembros, getParcelasMes, getResumoMeses,
+  getUsoPorPessoa, getUsuario, type Cartao, type Compra, type Fatura, type Parcela, type ResumoMes,
 } from "@/lib/dados";
 import { brl, competenciaDe, dataBR, dataSugerida, hojeISO, nomeMes, num, pct, valorParaCampo } from "@/lib/format";
+import { colunasResumo, ultimosMeses } from "@/lib/graficos-dados";
 import { SeletorMes } from "../seletor-mes";
 import { excluirCompra, pagarFatura } from "./actions";
 import { FormularioCompra, type OpcoesCompra } from "./formulario";
@@ -32,10 +34,15 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
   await connection(); // a data de hoje vale na hora da requisição (não no prerender)
   const competencia = competenciaDe((await searchParams).mes);
   const casa = await getCasa();
-  const [usuario, cartoes, faturas, parcelas, uso, categorias, contas, membros] = await Promise.all([
+  const meses = ultimosMeses(competencia);
+  const [usuario, cartoes, faturas, parcelas, uso, categorias, contas, membros, resumos] = await Promise.all([
     getUsuario(), getCartoes(casa.id), getFaturasMes(casa.id, competencia), getParcelasMes(casa.id, competencia),
     getUsoPorPessoa(casa.id, competencia), getCategorias(casa.id), getContas(casa.id), getMembros(casa.id),
+    getResumoMeses(casa.id, meses),
   ]);
+  const resumo = resumos.at(-1) ?? null;
+  // Pago das faturas do mês = valor das faturas − o que falta (o pagamento pode ter sido em outro mês)
+  const pagoFaturas = (r: ResumoMes) => Math.max(0, (num(r.faturas_do_mes) ?? 0) - (num(r.faturas_falta_pagar) ?? 0));
   const compras = await getCompras(casa.id, [...new Set(parcelas.map((p) => p.compra_id))]);
   const hoje = hojeISO();
   const opcoes: OpcoesCompra = {
@@ -55,6 +62,27 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
         <FormularioCompra opcoes={opcoes} usuarioId={usuario.id} hoje={hoje} />
       </JanelaCadastro>
       <p className="-mt-3 text-sm text-zinc-500">Faturas que vencem em {nomeMes(competencia)}. O cartão entra no mês de vencimento da fatura.</p>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card titulo="Faturas × pago · 6 meses">
+          <ColunasDuplas
+            meses={colunasResumo(meses, resumos, (r) => [r.faturas_do_mes, pagoFaturas(r)])}
+            series={["Faturas", "Pago"]}
+            diferenca={{ rotulo: "Falta pagar" }}
+            vazio="Ainda não há faturas nestes meses."
+          />
+        </Card>
+        <Card titulo={`Faturas de ${nomeMes(competencia)}`}>
+          <Linha rotulo="Total das faturas" valor={brl(resumo?.faturas_do_mes)} />
+          <Linha rotulo="Pago" valor={brl(resumo ? pagoFaturas(resumo) : 0)} />
+          <Linha rotulo="Falta pagar" valor={brl(resumo?.faturas_falta_pagar)} destaque />
+          {visiveis.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-3 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+              {visiveis.map((k) => <ResumoCartao key={k.id} cartao={k} fatura={faturas.find((f) => f.cartao_id === k.id)} />)}
+            </ul>
+          )}
+        </Card>
+      </div>
 
 
       {visiveis.length === 0 && (
@@ -92,6 +120,35 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/cartoes">[
         </Card>
       )}
     </>
+  );
+}
+
+/** Uma linha por cartão no detalhe do mês: situação da fatura, quanto falta, vencimento e o limite usado. */
+function ResumoCartao({ cartao: k, fatura: f }: { cartao: Cartao; fatura?: Fatura }) {
+  const usado = Math.max(0, Math.min(100, num(k.pct_usado) ?? 0));
+  return (
+    <li className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="flex flex-wrap items-center gap-2 font-medium">
+          {k.rotulo}
+          {f && <Etiqueta>{ROTULO_FATURA[f.situacao]}</Etiqueta>}
+        </span>
+        {f ? (
+          <span className="tabular-nums">falta {brl(f.falta_pagar)} <span className="text-xs text-zinc-500">· vence {dataBR(f.data_vencimento)}</span></span>
+        ) : (
+          <span className="text-xs text-zinc-500">sem fatura neste mês</span>
+        )}
+      </span>
+      {k.limite !== null && (
+        <>
+          <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="progressbar"
+            aria-valuenow={usado} aria-valuemin={0} aria-valuemax={100} aria-label={`${k.rotulo}: ${pct(k.pct_usado)} do limite usado`}>
+            <div className={`h-full rounded-full ${usado >= 80 ? "bg-red-700" : "bg-emerald-700"}`} style={{ width: `${usado}%` }} />
+          </div>
+          <span className="text-xs text-zinc-500 tabular-nums">limite disponível {brl(k.disponivel)} · {pct(k.pct_usado)} usado</span>
+        </>
+      )}
+    </li>
   );
 }
 
