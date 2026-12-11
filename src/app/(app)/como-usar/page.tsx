@@ -103,8 +103,10 @@ export default function PaginaComoUsar() {
             aparece com o valor), <strong>variável</strong> (luz, água, gás: você cadastra um <strong>valor planejado</strong>,
             a sua estimativa, e ao pagar digita o <strong>valor real pago</strong>; a tela mostra a diferença) e
             <strong> avulsa</strong> (IPVA, IPTU em cota única: valor e data, uma vez só). O botão <strong>Pagar</strong>
-            registra o pagamento. Se o valor de uma fixa ou o planejado de uma variável mudar, use <strong>Novo valor a partir
-            de…</strong>: os meses anteriores ficam como estavam.
+            registra o pagamento; ali dá para anexar o <strong>comprovante</strong> (foto ou PDF, opcional). No dia do
+            vencimento, a conta ainda não paga aparece em <strong>Para confirmar</strong>, no topo do Início: um clique em
+            <strong> Confirmar pagamento</strong> registra com a data de hoje. Se o valor de uma fixa ou o planejado de uma
+            variável mudar, use <strong>Novo valor a partir de…</strong>: os meses anteriores ficam como estavam.
           </Passo>
           <Passo titulo="Assinaturas no cartão" href="/contas/pagar">
             Streaming, assinatura de IA, academia: cadastre em <strong>A pagar</strong> com a forma <strong>Cartão de
@@ -135,7 +137,10 @@ export default function PaginaComoUsar() {
             O que já aconteceu e não é compra de cartão nem conta cadastrada em Contas do mês: um Pix no mercado, um boleto
             pago na hora, uma transferência entre contas ou para o dinheiro livre de cada um. Com data futura, ele fica{" "}
             <strong>Agendado</strong> e só mexe no saldo quando a data chegar. Conta que ainda vai vencer (ex.: o IPVA do mês
-            que vem) fica melhor como <strong>avulsa</strong> em A pagar: assim ela ganha o aviso de vencimento.
+            que vem) fica melhor como <strong>avulsa</strong> em A pagar: assim ela ganha o aviso de vencimento. Lançou
+            errado? Use <strong>Editar</strong> ou <strong>Excluir</strong>. O card <strong>Totais do mês</strong> mostra
+            Receitas, Despesas e Dívidas pagas separados. Para guardar o recibo, anexe o <strong>comprovante</strong> ao
+            lançar ou depois, em <strong>Anexar comprovante</strong>; o <strong>📎 Ver comprovante</strong> abre o arquivo.
           </Passo>
         </Passos>
         <Dica>Lance no mesmo dia, de preferência pelo celular: leva 3 toques e evita esquecer.</Dica>
@@ -219,7 +224,9 @@ export default function PaginaComoUsar() {
 
       <Secao n={9}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Rotina quando="Todo dia (ou quando gastar)">Lançar compras de cartão e Pix, com a data real.</Rotina>
+          <Rotina quando="Todo dia (ou quando gastar)">
+            Lançar compras de cartão e Pix, com a data real, e responder o <strong>Para confirmar</strong> do Início.
+          </Rotina>
           <Rotina quando="Toda semana · 10 minutos">
             Abrir o Início juntos: o que vence, a sobra do mês e o limite dos cartões.
           </Rotina>
